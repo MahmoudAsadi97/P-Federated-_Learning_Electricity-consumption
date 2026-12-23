@@ -28,4 +28,7 @@ Cell 22 writes meter summaries, group counts, missing-value checks, the calendar
 ## Source
 
 [Fluvius Open Data](https://opendata.fluvius.be/explore/dataset/1_50-verbruiksprofielen-dm-elek-kwartierwaarden-voor-een-volledig-jaar/) provides the 2024 meter profiles and field definitions. The temperature workbook and preparation log bundled in the project release are excluded from this analysis.
-\n## Scope of this repository\n\nThis repository contains the release and independent data audit. The forecasting implementation is maintained separately. Its clock-change and household-screening policies differ from the proposals in this notebook. See [the policy comparison](docs/data-quality.md#implementation-differences) before interpreting results.\n
+
+## Household eligibility
+
+Run [Step 1.4](notebooks/02_household_eligibility.ipynb) after Cell 22 of the audit in the same directory. It compares inactivity thresholds and checks solar profiles using January–September observations. It writes local review reasons and group counts under `notebooks/audit_1_4/`. All 2,400 meters remain recorded. Sampling is pending.

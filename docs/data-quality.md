@@ -23,6 +23,10 @@ For the seven-day history and next-day target, require eight consecutive 96-inte
 
 Seven days of history permit a prediction but provide no complete labelled training example for this input length. Define the one-week reference case before running the unseen-household experiment.
 
-## Implementation differences
+## Household eligibility · Howest subquestion 5
 
-The separate forecasting implementation at revision `6427f7c` interpolates the spring gap and averages the autumn pairs. The 343-target figure above applies only to the audit proposal. The implementation also uses annual consumption in eligibility screening. The 2,376 candidates describe the early audit screen only. For a prospective simulation, decide the eligibility policy using training history alone and document any changes before the main experiment.
+[Step 1.4](../notebooks/02_household_eligibility.ipynb) compares one, seven, fourteen and thirty consecutive days with both channels zero. The respective inactivity counts are 23, 16, 12 and 5. Seven days matches the forecasting history. This is a review threshold, not evidence of vacancy.
+
+Seven solar-labelled meters lack injection in at least one of the first nine months. One non-solar meter records injection. File categories are supplied annual metadata. No additional behavioural screening uses October–December. Keep all 24 cases available for review during exploratory analysis.
+
+For planning, reserve two additional development places per group, separate from the 20 federation and five unseen places. The smallest group has 292 unflagged meters. No assignment has been made.
