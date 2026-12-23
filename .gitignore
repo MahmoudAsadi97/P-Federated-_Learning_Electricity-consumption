@@ -221,3 +221,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local meter data and generated audit outputs
+raw.zip
+data/raw/
+data/processed/
+audit_1_3/
+.venv/
