@@ -8,6 +8,7 @@ Every session with an AI assistant gets a line here, on the day it happens. The 
 |---|---|---|---|---|
 | 26–27 Dec 2026 | Claude Code [1] | Planning: compare the contract plan with the repository, validate the data audit, make a day-by-day plan | None | — |
 | 29 Dec 2026 | Claude Code [1] | First version of all code (the starter), with tests and a trial on training and validation days | `netload/`, `experiments/`, `scripts/`, `tests/`, `web/`, the Docker files, `pyproject.toml`, `data/*.csv`, `docs/starter.md`, six lines in `.gitignore` | Open |
+| 30 Dec 2026 | Claude Code [1] | First practical phase: install the starter on the branch `starter`, run the data pipeline and its tests on the real data, plant mistakes to test the tests, write the protocol and the list of deviations, run the model study | `docs/protocol.md`, `docs/deviations.md`, `docs/versions.txt`, this log, `evidence/`, notebooks 03 and 04, changes in `README.md` and `docs/data-quality.md` | Open |
 
 Sessions before 26 December, if there were any, are not listed yet.
 
