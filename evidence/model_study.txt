@@ -1,0 +1,75 @@
+Model study: four candidates, local-only and pooled (centralised), seeds 1, 2 and 3
+date:     2026-12-30 16:22 (Brussels), runs made on the same day
+code:     commit 6cd3e31, branch starter
+machine:  Linux, 4 processor cores, no GPU, PyTorch 2.9.1
+data:     16 development households; score on 23 October - 14 November 2024 (15 days); test period closed
+commands: python -m netload.runner experiments/model_study.yaml; python scripts/tables.py results/model_study
+
+scored on the split 'report'
+
+overall
+                          mae  median mae   rmse   mase      r2  peak_error  against naive %  better than naive %  against start %  better than start %  ms per forecast
+variant                                                                                                                                                                 
+mlp_local              0.5044      0.3988 0.9723 0.7997  0.2098       1.898           -3.983                93.75           -2.261                 62.5           0.1431
+cnn_local              0.5053      0.3996 0.9756 0.8002  0.2073       1.887           -3.798                93.75           -2.073                   50           0.2124
+linear_local           0.5074      0.3996 0.9819 0.8013   0.201       1.928           -3.406                93.75           -1.673                 62.5           0.1177
+mlp_pooled             0.5078      0.3988 0.9788 0.8041  0.2065       1.954           -3.334                93.75             -1.6                 62.5           0.1385
+cnn_pooled              0.508       0.402 0.9704 0.8031  0.2246       1.951           -3.284                 87.5            -1.55                 62.5           0.2319
+linear_pooled          0.5122      0.3992 0.9868 0.8055  0.1983       1.962           -2.491                93.75           -0.742                 87.5           0.1205
+gru_pooled             0.5157      0.3998 0.9929   0.81  0.1899       1.958           -1.833                  100         -0.07203                68.75            2.196
+gru_local               0.516      0.3991 0.9917 0.8098  0.1934       1.927           -1.772                93.75         -0.01016                56.25            2.223
+smoothed median         0.516      0.3996 0.9936 0.8104  0.1888        1.96           -1.762                  100                0                    0              NaN
+7-day median           0.5253       0.407  1.002 0.8281  0.1762       1.835                0                    0            1.793                    0              NaN
+7-day mean             0.5719      0.4511  0.962 0.9264  0.2039         1.7            8.863                 12.5            10.82                 12.5              NaN
+yesterday              0.6216      0.4659  1.167 0.9884 -0.2785       1.236            18.34                 12.5            20.46                 12.5              NaN
+same weekday last week 0.6918      0.5414  1.239  1.128 -0.4435        1.48            31.69                    0            34.06                    0              NaN
+
+
+training
+                  weights  minutes  lowest val-loss
+run                                                
+cnn_local_s1        39600   0.2336              NaN
+cnn_local_s2        39600   0.2744              NaN
+cnn_local_s3        39600   0.2259              NaN
+cnn_pooled_s1       39600   0.2849           0.6377
+cnn_pooled_s2       39600   0.3452           0.6362
+cnn_pooled_s3       39600   0.3425           0.6353
+gru_local_s1        19872    2.504              NaN
+gru_local_s2        19872    2.337              NaN
+gru_local_s3        19872    1.858              NaN
+gru_pooled_s1       19872   0.7892           0.6417
+gru_pooled_s2       19872   0.8091           0.6417
+gru_pooled_s3       19872    0.792           0.6417
+linear_local_s1     65376   0.2634              NaN
+linear_local_s2     65376   0.2693              NaN
+linear_local_s3     65376   0.2564              NaN
+linear_pooled_s1    65376   0.1099           0.6397
+linear_pooled_s2    65376   0.1275           0.6397
+linear_pooled_s3    65376   0.1138           0.6397
+mlp_local_s1        84000   0.1404              NaN
+mlp_local_s2        84000   0.1233              NaN
+mlp_local_s3        84000   0.1274              NaN
+mlp_pooled_s1       84000  0.09238           0.6348
+mlp_pooled_s2       84000  0.08846           0.6357
+mlp_pooled_s3       84000  0.09174           0.6349
+Do not compare the minutes and the seconds per round of FedAvg with those of gossip and hybrid:
+Flower trains on all processors, the others on one. experiments/round_time.yaml measures all
+three in the same loop.
+
+mae_per_type
+group                   enkel_ZP  geen_ZP  WP_met_ZP  WP_geen_ZP  EV_met_ZP  EV_geen_ZP  WP_EV_met_ZP  WP_EV_geen_ZP
+variant                                                                                                             
+7-day mean                0.4366   0.1579     0.3848      0.6299     0.2211      0.4705         1.356         0.9184
+7-day median              0.4123   0.1216     0.3714       0.577     0.1682      0.3722         1.252         0.9272
+cnn_local                 0.4068   0.1183     0.3624      0.5567      0.168      0.3651         1.169         0.8964
+cnn_pooled                0.3906   0.1186     0.3599      0.5602     0.1784      0.3683         1.189         0.8997
+gru_local                 0.4055   0.1185     0.3624      0.5539     0.1651      0.3676         1.238         0.9168
+gru_pooled                0.4067   0.1185     0.3624      0.5575     0.1647      0.3687         1.238         0.9086
+linear_local              0.4024   0.1179     0.3641       0.556     0.1677      0.3654         1.188         0.8983
+linear_pooled             0.4036   0.1177     0.3621      0.5569     0.1699      0.3666         1.219         0.9018
+mlp_local                 0.4017   0.1185     0.3627       0.555     0.1734      0.3671         1.157         0.8994
+mlp_pooled                0.3989    0.118     0.3634      0.5565     0.1803      0.3655         1.175         0.9043
+same weekday last week    0.5606   0.1841     0.5414      0.7287     0.2809      0.4471         1.706          1.085
+smoothed median           0.4069   0.1184     0.3624      0.5579     0.1642      0.3691          1.24         0.9091
+yesterday                 0.4514   0.1841     0.4659       0.705     0.2276      0.5787          1.41           0.95
+
