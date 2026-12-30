@@ -8,15 +8,17 @@ How can federated learning with local personalisation support accurate next-day 
 
 The [executed audit notebook](notebooks/01_fluvius_audit.ipynb) checks 84,326,400 quarter-hour readings from 2,400 Flemish residential meters. Every meter matches the Belgian calendar. An early screening rule flags 24 profiles. They stay in the raw data but are left out of the study. See the [research decisions](docs/data-quality.md) for the reasoning.
 
-The dataset of the study is ready: [216 households](data/households.csv), 27 of each of the eight household types, each with all 35,136 readings of 2024. Of these, 160 form the federation, 40 are the new households of the last experiment, and 16 are for development. [Notebook 03](notebooks/03_one_sample_by_hand.ipynb) rebuilds one forecasting sample by hand. The [test log](evidence/sc1_pytest.txt) and the [planted mistakes](evidence/sc1_planted_mistakes.md) are the evidence for success criterion 1.
+The dataset of the study is ready: [216 households](data/households.csv), 27 of each of the eight household types, each with all 35,136 readings of 2024. Of these, 160 form the federation, 40 are the new households of Experiment 3, and 16 are for development. [Notebook 03](notebooks/03_one_sample_by_hand.ipynb) rebuilds one forecasting sample by hand. The [test log](evidence/sc1_pytest.txt) and the [planted mistakes](evidence/sc1_planted_mistakes.md) are the evidence for success criterion 1 (section 7 of the [protocol](docs/protocol.md)).
 
-The forecasting model is chosen too. [Notebook 04](notebooks/04_which_model.ipynb) compares four small models on the 16 development households. No candidate has a lower error than an MLP with 84,000 weights. When every household trains alone, its mean error is 4.0% below that of the best naive forecast. Of these 4.0%, 1.8% come from the smoothed start, and one household gives almost all of the rest.
+The forecasting model is chosen too. [Notebook 04](notebooks/04_which_model.ipynb) compares four small models on the 16 development households. No candidate has a mean absolute error (MAE) that is more than 1% lower than that of the MLP with 84,000 weights, so the MLP stays. When every household trains its own MLP, the mean MAE on 15 validation days is 4.0% lower than that of the best naive forecast, the median of the last 7 days. Every model starts from a smoothed version of this median, and this start alone gives 1.8 of the 4.0 percentage points. One household gives almost all of the rest: without it, training improves the start by only 0.1% instead of 2.3%.
 
-A first version of the models, the federated training, the API, the dashboard and the containers is here too. An AI assistant wrote it, see the [AI-usage log](docs/ai-usage.md). The three experiments of the study have not been run yet, and the test period from 15 November is still closed.
+An AI assistant made everything after notebook 02, on 29 and 30 December 2026: the data pipeline with its tests, the draw of the households, notebooks 03 and 04, the protocol, and a first version of the models, the federated training, the API, the dashboard and the containers. The author still has to read, run and approve it, see the [AI-usage log](docs/ai-usage.md).
+
+The final runs of the three experiments have not been made yet. On 29 December the assistant ran a rehearsal, on training and validation days only. The code keeps the test period from 15 November closed. Trial runs of 26 December did use it, see line 9 of the [deviations](docs/deviations.md).
 
 | Document | Content |
 |---|---|
-| [Protocol](docs/protocol.md) | Every rule of the experiments, fixed in advance |
+| [Protocol](docs/protocol.md) | The rules of the experiments. The first lines say whether the author has approved them |
 | [Deviations](docs/deviations.md) | What this project does differently from the contract plan |
 | [Manual](docs/starter.md) | What each file does, and all commands in their order |
 
@@ -37,10 +39,10 @@ Cell 22 writes meter summaries, group counts, missing-value checks, the calendar
 
 ## Make the dataset
 
-Use Linux or WSL, with [uv](https://docs.astral.sh/uv) and the same `raw.zip`. From the repository root, run
+Use Linux or WSL, with [uv](https://docs.astral.sh/uv), about 9 GB of free disk space and the same `raw.zip` in `notebooks/`. From the repository root, run
 
 ```bash
-uv venv --python 3.12
+uv venv --python 3.12 --clear
 uv pip install -e ".[pc]" -r requirements.txt
 source .venv/bin/activate
 mkdir -p data/raw && cp notebooks/raw.zip data/raw/

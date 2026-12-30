@@ -2,9 +2,9 @@
 
 [Return to project](../README.md) · [Deviations from the contract](deviations.md) · [Manual of the code](starter.md)
 
-**Status: proposal of 30 December 2026, not yet approved by the author.** An AI assistant wrote it from the project plan. Read every line, change what you do not agree with, and replace this paragraph by the date of your approval.
+**Status: proposal of 30 December 2026, not yet approved by the author.** An AI assistant wrote it from its day-by-day plan, which is not in this repository. Read every line, change what you do not agree with, and replace this paragraph by the date of your approval.
 
-The rules are fixed before the first experiment, so that no choice can follow from a test result. Until the tag `config-v1` a rule can still change, with a commit that gives the reason. After the tag, every change goes into [deviations.md](deviations.md).
+The rules are fixed before the final runs, so that no choice can follow from a test result. Until the tag `config-v1` a rule can still change, with a commit that gives the reason. After the tag, every change goes into [deviations.md](deviations.md).
 
 ## 1. Households
 
@@ -24,7 +24,7 @@ The rules are fixed before the first experiment, so that no choice can follow fr
 | Local time | A long series of 35,136 readings per meter, placed by local date and quarter-hour. 31 March (92 readings) and 27 October (100) are left empty. Nothing is interpolated | `windows.day_table` |
 | Sample | 7 days in (672 values), the next day out (96 values). All 8 days must be complete. That leaves 343 target days per household | `windows.make_windows` |
 | Split | 259 training days (8 Jan – 30 Sep), 37 validation days (1 Oct – 14 Nov), 47 test days (15 Nov – 31 Dec) | `config.SPLIT` |
-| Choosing and scoring | Never on the same days. While the test period is closed, 1 – 22 Oct (22 days) chooses the round or epoch and 23 Oct – 14 Nov (15 days) gives the score. In the final runs all 37 validation days choose, and the 47 test days give the score | `evaluate.choose_and_score` |
+| Choosing and scoring | The round or epoch is never chosen on the scored days. While the test period is closed, 1 – 22 Oct (22 days) chooses it and 23 Oct – 14 Nov (15 days) gives the score. The learning rates and the model are compared on this score, so it can be a little too good. In the final runs all 37 validation days choose, and the 47 test days only give the score | `evaluate.choose_and_score` |
 | Inputs | The 672 values, the weekday of the target day, and whether it is a public holiday. No month or day of the year, because training ends in September | `windows.calendar_features` |
 | Scale | Each sample is divided by the mean absolute load of its own 7 input days, and by at least 0.01 kW. The forecast is multiplied by the same number | `windows.window_scale` |
 
@@ -34,22 +34,24 @@ The rules are fixed before the first experiment, so that no choice can follow fr
 |---|---|---|
 | Four naive forecasts | Yesterday; the same weekday last week; the mean and the median of the last 7 days. All per quarter-hour | `evaluate.naive_forecasts` |
 | The best one | The one with the lowest mean test MAE. It decides criterion 3. The contract names the 7-day median: if another one wins on the test days, both are reported | `compare.best_naive` |
-| Start of every model | The smoothed median, a fifth forecast that is not in the contract: per quarter-hour the median of 21 values, the 7 days each with the quarter-hour before and the one after. The tables show it separately, so that one sees what learning adds | `models.smoothed_median` |
+| Start of every model | The smoothed median, a fifth forecast that this project adds: per quarter-hour the median of 21 values, the 7 days each with the quarter-hour before and the one after. At 0:00 and at 23:45 the missing neighbour is replaced by the value itself. The tables show it separately, so that one sees what learning adds | `models.smoothed_median` |
 
 ## 4. Models and training
 
 | Topic | Rule | In the code |
 |---|---|---|
-| Candidates | A linear model, an MLP with two layers of 96, a small 1D-CNN and a GRU on hourly means. Each learns a correction to the smoothed median. The correction is 0 before training | `models.py` |
-| Model choice | On the 16 development households, 3 seeds, each candidate with its own best learning rate. The MLP is the model, unless another candidate has a validation MAE more than 1% lower, in the mean and at the median household, both pooled and local-only, and trains at most 5 times slower. All four are reported. Applied on 30 December 2026: the MLP stays, see [notebook 04](../notebooks/04_which_model.ipynb) | `experiments/model_rates.yaml`, `model_study.yaml` |
+| Candidates | A linear model, an MLP with two hidden layers of 96, a small 1D-CNN and a GRU on hourly means. Each learns a correction to the smoothed median. The correction is 0 before training | `models.py` |
+| Model choice | On the 16 development households, 3 seeds, each candidate with its own learning rate: the best of 3 or 4, where a gain below 0.1% is a tie and changes nothing. The rate is chosen separately for centralised and for local-only training. The MLP is the model, unless another candidate has a validation MAE more than 1% lower, in the mean and in the median of the 16 household errors, both centralised and local-only, and trains at most 5 times slower. All four are reported. Applied on 30 December 2026: the MLP stays, see [notebook 04](../notebooks/04_which_model.ipynb) | `experiments/model_rates.yaml`, `model_rates_local.yaml`, `model_study.yaml` |
 | Loss | Mean absolute error on the scaled values, in batches of 32 days | `training.train` |
-| FedAvg | 160 clients, all of them in every round, 1 local epoch, 300 rounds. SGD with momentum 0.9 and learning rate 0.5. The round is chosen on the validation loss | `server_app.py`, `client_app.py` |
+| FedAvg | 160 clients, all of them in every round, 1 local epoch, 300 rounds. SGD with momentum 0.9 and learning rate 0.5. The round is chosen on the validation loss. The 300 rounds and the rate were tried on 29 December, on validation days: the best round was about 200, and no other rate was more than 0.1% better. The dry run repeats this before the tag | `server_app.py`, `client_app.py` |
 | Gossip | The same settings. In every round each household trains 1 local epoch, then averages its model with one randomly drawn peer | `gossip.py` |
 | Hybrid | The same as gossip, plus an average over all households after every 10th round | `gossip.py` |
-| Scoring gossip and hybrid | At their own best validation round. Main figure: the average of all household models. Second figure: each household with its own model | `gossip.py` |
+| Scoring gossip and hybrid | At their own best validation round. Main result: the average of all household models. Second result: each household with its own model. The average is made only for the score: no household in a gossip network has it, and the traffic to make it is not counted | `gossip.py` |
 | Local-only and centralised | Adam with learning rate 0.0003, at most 100 epochs, stop after 10 epochs without a better validation loss | `variants.py` |
 | Personalised | Fine-tuning of the FedAvg model with the same seed, on the household’s own data, with the same early stopping. Primary: all layers, Adam 0.0003. Secondary: only the output layer, Adam 0.001. The primary is not swapped after test results | `variants.py` |
-| Learning rates | Compared in the dry run with one seed. A rate changes only if another one has a mean MAE more than 0.1% lower | `experiments/dry_run.yaml` |
+| Rules for all variants | The optimizer starts fresh in every round (federated methods) or in every epoch (all other training). Round 0 or epoch 0, the start without training, may be the best one: then the start stays the forecast | `training.train`, `training.train_until_best` |
+| Learning rates | Compared in the dry run with one seed, for FedAvg, local-only, centralised and fine-tuning. A rate changes only if another one has a mean MAE more than 0.1% lower. Gossip and hybrid are not tuned: they use the rate of FedAvg | `experiments/dry_run.yaml` |
+| If FedAvg is unstable | Judged on validation days: the validation loss explodes, or the mean MAE of the three seeds differs by more than 5%. Then first a lower learning rate, after that FedProx, as in the contract. FedProx is not in the code yet | – |
 | Seeds | 1, 2 and 3 for every learned variant. The same seed gives the same first weights, the same clients per round and the same order of the training days | `training.shuffler`, `strategy.py` |
 
 ## 5. Experiments
@@ -57,42 +59,43 @@ The rules are fixed before the first experiment, so that no choice can follow fr
 | Topic | Rule | In the code |
 |---|---|---|
 | Experiment 1 | Main comparison on the 160 federation households: local-only, centralised, FedAvg, gossip, hybrid, two kinds of fine-tuning; 3 seeds, 21 runs. The naive forecasts are added without training | `experiments/exp1.yaml` |
-| Experiment 2 | FedAvg with 2 and 5 local epochs, and with 10%, 25% and 50% of the clients per round; 3 seeds, 15 runs. The reference is FedAvg from Experiment 1 | `experiments/exp2.yaml` |
-| Experiment 3 | The 40 new households fine-tune the shared model on their last 1 to 8 weeks; 3 seeds, 24 runs. k weeks are the 7k days before 15 November. One week gives no training day, so week 1 is the shared model without fine-tuning | `experiments/exp3.yaml` |
-| Recipe for Experiment 3 | One recipe for all new households, without early stopping: which layers and how many epochs. Chosen on the development households: train on the last 2, 4 and 8 weeks before 1 Oct, score on 1 Oct – 14 Nov, take the lowest mean MAE over the three. If the recipe in the starter is less than 0.1% behind, it stays | `experiments/recipe.yaml` |
-| Repetition | Experiment 1 is run a second time. It matches when the mean test MAE of each variant is within 1% and no criterion changes side | `experiments/exp1.yaml` |
+| Experiment 2 | FedAvg with 2 and 5 local epochs, and with 10%, 25% and 50% of the clients per round; 3 seeds, 15 runs. The reference is FedAvg from Experiment 1. The effect of the number of rounds is read from the validation loss and the megabytes per round of the FedAvg runs, without extra runs | `experiments/exp2.yaml`, `rounds.csv` of each run |
+| Experiment 3 | The 40 new households fine-tune the shared model on their last 1 to 8 weeks; 3 seeds, 24 runs. k weeks are the 7k days before 15 November. One week gives no training day, so week 1 is the shared model without fine-tuning. 2 to 8 weeks give 7, 11, 13, 20, 27, 34 and 41 training days: 27 October (clock change) and the 7 days after it are left out | `experiments/exp3.yaml` |
+| Recipe for Experiment 3 | One recipe for all new households, without early stopping: which layers and how many epochs. Chosen on the development households: train on the last 2, 4 and 8 weeks before 1 Oct, score on 1 Oct – 14 Nov, take the lowest mean MAE over the three. If the recipe in the starter is less than 0.1% behind, it stays. It is chosen before the tag `config-v1`, with the FedAvg models of the rehearsal of Experiment 1 | `experiments/recipe.yaml` |
+| Repetition | Experiment 1 is run a second time, in the clean install (line 6 of the [deviations](deviations.md)). It matches when the mean test MAE of each variant is within 1% and every success criterion gets the same answer as in the first run | `experiments/exp1.yaml` |
 
 ## 6. Measures and statistics
 
 | Topic | Rule | In the code |
 |---|---|---|
-| Main measure | MAE in kW, because the models are trained on the absolute error. Means and medians over the households are both reported | `evaluate.mae` |
-| Other measures | RMSE in kW. MASE: MAE divided by the household’s own mean absolute change from one day to the next on the training days. R², not defined for a flat series. Peak error: distance between the highest forecast and the highest actual value of the day. No percentage errors, because net load crosses zero | `evaluate.score` |
+| Main measure | MAE in kW, because the models are trained on the absolute error | `evaluate.mae` |
+| Other measures | RMSE in kW. MASE: MAE divided by the MAE of the forecast “yesterday” on the household’s own training days. R², not defined for a flat series. Peak error: distance between the highest forecast and the highest actual value of the day. No percentage errors, because net load crosses zero | `evaluate.score` |
+| Reported | For every measure: the mean and the median over all households, and the mean per household type | `scripts/tables.py` |
 | Better | A lower MAE, averaged over the 3 seeds. A difference below 0.000001 kW is a tie and is counted separately | `compare.compare` |
-| Test | Two-sided paired Wilcoxon test over the households, α = 0.05, zeros kept (Pratt). One p-value for all households. For the 8 types a Holm correction. Difference and p-value are reported in every case | `compare.compare_groups` |
+| Test | Two-sided paired Wilcoxon test over the households, α = 0.05, zeros kept (Pratt). One p-value for all households. For the 8 types a Holm correction. Difference and p-value are reported in every case. For sub-question 7 the same comparison is made for households with and without solar panels, a heat pump and an electric vehicle. These six p-values are not corrected: the groups overlap, so they only describe | `compare.compare_groups` |
 | Small groups | With 5 households per type no test can reach 0.05 (smallest possible p = 0.0625), and with 10 it is weak. The report says so next to the table | – |
 | Sub-question 9 | The smallest number of weeks from 2 to 8 with a median change in MAE below zero and p < 0.05 after a Holm correction over the seven tests. “Not within 8 weeks” is a valid answer | `compare.weeks_needed` |
 | Convergence | The first round with 90% of the improvement between round 0 and the best round | `compare.converged_round` |
-| Communication | Megabytes = training transfers × model size, counted the same way for the three methods. Evaluation traffic is listed separately | `rounds.csv` of each run |
-| Time | Seconds per round are compared only inside one loop, because Flower trains on all processor cores. Inference time: mean seconds for one forecast on the processor of the PC | `experiments/round_time.yaml` |
+| Communication | Megabytes = training transfers × model size, counted the same way for the three methods and added up to the round of convergence. Traffic that only serves the score is not in it; for FedAvg it is listed separately | `rounds.csv` of each run, table `training` |
+| Time | Seconds per round are compared only in `round_time.yaml`, where all three methods run in the same program on one processor core. In Experiment 1, Flower trains on all cores. Inference time: mean seconds for one forecast on the processor of the PC | `experiments/round_time.yaml` |
 
 ## 7. Success criteria
 
 | Contract | What decides | Evidence |
 |---|---|---|
-| 1. Complete, tested data pipeline | All tests pass on at least 80 + 40 households with 35,136 values each | `evidence/sc1_pytest.txt` |
-| 2. Federated training works and is repeatable | (max − min) / min of the mean test MAE of FedAvg over the 3 seeds is below 5%, with at least 80 clients | Tables of Experiment 1 |
+| 1. Complete, tested data pipeline | All tests pass, on at least 80 federation households (10 per type) and 40 new households with 35,136 values each | `evidence/sc1_pytest.txt` |
+| 2. Federated training works and is repeatable | The three FedAvg runs with at least 80 clients complete, and (max − min) / min of their mean test MAE is below 5% | `log.txt` and `rounds.csv` (validation loss per round) of the three runs, and the output of `scripts/tables.py`, all copied to `evidence/` |
 | 3. Personalised beats the best naive forecast | Lower mean test MAE. Target: lower for at least 60% of the households | Tables of Experiment 1 |
 | 4. Learning together beats learning alone | Personalised has a lower test MAE than local-only for at least 60% of the households | Tables of Experiment 1 |
-| 5. FedAvg, gossip and hybrid are compared | MAE, RMSE, MASE and R² side by side, with the differences | Tables of Experiment 1 |
+| 5. FedAvg, gossip and hybrid are compared | MAE, RMSE, MASE and R² side by side, with the differences | Tables `overall` and `three_methods` of Experiment 1 |
 | 6. Effect of personalisation | Personalised against shared: difference and p-value for all households and per type | Tables of Experiment 1 |
-| 7. Readings stay on the client | Every message holds only weights and summary numbers, 0 readings | `python -m netload.leak_check` |
-| 8. Real edge devices take part | Both Raspberry Pis complete 5 rounds in a row, each under 3 minutes and under 1 GB | Log of each Raspberry Pi |
+| 7. Readings stay on the client | Every reply of a container or a Raspberry Pi in the demo holds only weights and summary numbers, 0 readings. Messages from the server are not recorded: the server has no readings | `pytest -m docker`, `python -m netload.leak_check` |
+| 8. Real edge devices take part | Both Raspberry Pis complete 5 rounds in a row, each round takes under 3 minutes, and the memory stays under 1 GB | Log of each Raspberry Pi |
 
 ## 8. The test period
 
 15 November – 31 December stays closed until all settings are fixed. The code refuses these days, and an experiment that asks for them does not start.
 
-1. Fix all settings in `pyproject.toml` and `experiments/`, commit, and set the tag `config-v1`.
+1. Fix all settings in `pyproject.toml` and `experiments/`, also the recipe in `exp3.yaml`. Commit, and set the tag `config-v1`.
 2. Change `test-period-open` to `true` in `pyproject.toml` and commit only that line.
 3. Start the experiments. From then on no setting changes because of a result.

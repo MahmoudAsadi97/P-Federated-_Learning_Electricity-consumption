@@ -19,9 +19,9 @@ There are at least 292 unflagged candidates per group. The planned split uses 20
 
 For the seven-day history and next-day target, require eight consecutive 96-interval local days. Excluding windows touching 31 March or 27 October leaves 343 calendar targets per complete meter, including all 47 test dates. This choice leaves performance on affected windows unmeasured.
 
-## Open question, answered
+## Open question, with a proposed answer
 
-Seven days of history permit a prediction but provide no complete labelled training example for this input length. In the unseen-household experiment, one week of own data therefore means the shared model without fine-tuning. This is line 4 of the [deviations](deviations.md) and a question to the coach.
+Seven days of history permit a prediction but provide no complete labelled training example for this input length. In the unseen-household experiment, one week of own data therefore means the shared model without fine-tuning. This is line 4 of the [deviations](deviations.md). The coach still has to agree.
 
 ## Household eligibility · Howest subquestion 5
 
@@ -33,7 +33,7 @@ For planning, reserve two additional development places per group, separate from
 
 ## Decision · flagged meters are left out
 
-Proposed in the project plan and applied in the draw of 29 December 2026. The rule looks at January to September only, and no forecast error played a part in it. The 24 flagged meters stay in the raw data, but they cannot be drawn. The complete list with the reason per meter is [flagged_meters.csv](../data/flagged_meters.csv). It is the same list, with the same reasons, as `audit_1_4/eligibility.csv` from Step 1.4.
+Proposed in the day-by-day plan of the AI assistant (not in this repository) and applied in the draw of 29 December 2026. The rule looks at January to September only, and no forecast error played a part in it. The 24 flagged meters stay in the raw data, but they cannot be drawn. The complete list with the reason per meter is [flagged_meters.csv](../data/flagged_meters.csv). It equals the 24 rows with `review` = True in `notebooks/audit_1_4/eligibility.csv`, a local file that Step 1.4 writes. No case got a decision of its own: the same rule leaves out all 24.
 
 | Group | Seven silent days or more | Injection does not fit the group | Left out |
 |---|---|---|---|
@@ -47,6 +47,8 @@ Proposed in the project plan and applied in the draw of 29 December 2026. The ru
 | WP_EV_geen_ZP | 7 | 1 | 8 |
 | All | 16 | 8 | 24 |
 
-A silent week gives an input window without information. An injection pattern that does not fit the group would blur the comparison per household type. The price of this choice: the results hold for homes in normal use with a correct label. The study does not measure how the models behave in an empty home.
+A silent week gives an input window without information. An injection pattern that does not fit the group would blur the comparison per household type. The price of this choice: the results hold for homes without a silent week and with injection that fits the solar label, both checked from January to September. The labels for heat pump and vehicle were not checked with the readings. The study does not measure how the models behave in an empty home.
+
+The rule does not look at October to December. In these months 9 more meters stop fitting the solar label of their group. One of them was drawn: meter 671, a development household with a heat pump and solar panels, has no injection after 15 October. It stays in, because the list is not drawn again. Without it, the order of the four candidate models is the same.
 
 From the other 2,376 meters, one draw with a fixed seed took 27 per group: 20 for the federation, five unseen households and two for development. The result is [households.csv](../data/households.csv). Two earlier ideas were dropped. No scaler is fitted per client, because each window is divided by the mean absolute load of its own seven input days. Step 1.5 on early usage profiles is skipped, because no part of the contract depends on it. All rules are in the [protocol](protocol.md).

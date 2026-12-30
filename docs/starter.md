@@ -4,20 +4,12 @@ It forecasts the 96 quarter-hour values of tomorrow for one household from its l
 collecting the data of the households in one place. Data: Fluvius Open Data, quarter-hour values of 2024 for 2,400
 anonymous meters.
 
-An AI assistant wrote and tested this code on 29 December 2026. Write that in the AI-usage log before you commit it.
+An AI assistant wrote and tested this code on 29 December 2026, see the [AI-usage log](ai-usage.md).
 
-## Put it into your repository
+## Merge this branch
 
-On Linux or in WSL 2, with the repository in the Linux file system (not under `/mnt/c`):
-
-    cd <your repository>
-    git switch -c starter                                  # a branch of its own
-    python3 -m zipfile -e <path to>/netload_starter.zip .  # Windows downloads: /mnt/c/Users/<you>/Downloads
-    git status                                             # .gitignore is changed, everything else is new
-    git diff .gitignore                                    # your own file plus six lines at its end
-
-Your `README.md`, `requirements.txt`, notebooks and `docs/data-quality.md` stay as they are. Work on this branch until your
-coach has accepted the starter. Then, while no run is going on (`git switch main` takes the new files away for a moment):
+Keep the repository in the Linux file system, on Linux or in WSL 2 (not under `/mnt/c`). Work on the branch `starter` until
+your coach has accepted it. Then, while no run is going on (`git switch main` takes the new files away for a moment):
 
     git switch main
     git merge starter
@@ -48,7 +40,7 @@ experiment file only names what differs.
 ## Commands, in this order
 
     # uv is a fast installer: https://docs.astral.sh/uv
-    uv venv --python 3.12                 # asks to replace .venv, the environment of your notebooks: answer yes
+    uv venv --python 3.12 --clear         # replaces .venv, the environment of your notebooks
     uv pip install -e ".[pc]" -r requirements.txt    # starter and notebooks; brings PyTorch's GPU build, 7 GB
     source .venv/bin/activate             # again in every new terminal
     pytest                                # tests on real data are skipped while the files are missing
@@ -60,26 +52,27 @@ experiment file only names what differs.
     python -m netload.households          # draws the 216 households: must leave data/households.csv unchanged
     python -m netload.export              # writes data/processed/households/<meter>.npz
     pytest                                # now with the real data
-    python scripts/naive_ranking.py       # the naive forecasts on the validation days, per group of households
+    python scripts/naive_ranking.py       # the naive forecasts on training and validation days, per role of the households
 
 Then the experiments, in this order (times on 4 CPU cores):
 
     python -m netload.runner experiments/proofs.yaml             # same seed, same losses; Flower = plain PyTorch
     python -m netload.runner experiments/exp1.yaml --smoke       # all variants, 8 households, 3 rounds; 2 minutes
     python -m netload.runner experiments/model_rates.yaml        # the best learning rate of each candidate; 5 minutes
-    python -m netload.runner experiments/model_study.yaml        # choose the model; 10 minutes
+    python -m netload.runner experiments/model_rates_local.yaml  # the same for local-only training; 9 minutes
+    python -m netload.runner experiments/model_study.yaml        # choose the model; 13 minutes
     python -m netload.runner experiments/dry_run.yaml            # choose the learning rates; 45 minutes
     python -m netload.runner experiments/exp1.yaml --rehearsal   # Experiment 1 without the test period; 2.5 hours
     python scripts/tables.py results/rehearsal/exp1              # tables and criteria; then scripts/figures.py
-    # fix all settings, tag config-v1, set test-period-open = true in pyproject.toml, commit
+    python -m netload.runner experiments/recipe.yaml --rehearsal # recipe for new households, from these models; minutes
+    # fix all settings, also the recipe in exp3.yaml; tag config-v1; set test-period-open = true in pyproject.toml; commit
     python -m netload.runner experiments/exp1.yaml               # refused until the test period is open; 2.5 hours
-    python -m netload.runner experiments/recipe.yaml             # recipe for new households; minutes
     python -m netload.runner experiments/exp3.yaml               # new households; needs Experiment 1; minutes
     python -m netload.runner experiments/exp2.yaml               # local epochs and participation; 3 hours
     python -m netload.runner experiments/round_time.yaml         # seconds per round of FedAvg, gossip, hybrid; 2 minutes
 
-`recipe.yaml`, `exp3.yaml` and `exp2.yaml` also work with `--rehearsal`: the first two then start from the models of the
-rehearsal of Experiment 1, and the test period stays closed.
+`exp3.yaml` and `exp2.yaml` also work with `--rehearsal`: Experiment 3 then starts from the models of the rehearsal of
+Experiment 1, and the test period stays closed.
 
 ## Rules for runs
 
@@ -119,12 +112,12 @@ rehearsal of Experiment 1, and the test period stays closed.
   happen anyway? Stop the old server and start the same command again: only the failed runs are repeated.
 
 Every run stores its scores for one split. While the test period is closed, 1 - 22 October chooses the round or epoch and
-23 October - 14 November gives the score, so no score comes from days that were used for choosing. When it is open, all
-validation days choose and 15 November - 31 December gives the score.
+23 October - 14 November gives the score, so no score comes from the days that chose its round or epoch. When it is open,
+all validation days choose and 15 November - 31 December gives the score.
 
-**Choosing a learning rate** (`model_rates.yaml`, `dry_run.yaml`): compare the column `mae` in the first table of
-`scripts/tables.py`. Below 0.1% difference it is a tie, and the rate in the starter stays. The recipe for new households
-(`recipe.yaml`) follows the same rule, with the table `recipe`.
+**Choosing a learning rate** (`model_rates.yaml`, `model_rates_local.yaml`, `dry_run.yaml`): compare the column `mae` in the
+first table of `scripts/tables.py`. Below 0.1% difference it is a tie, and the rate in the starter stays. The recipe for
+new households (`recipe.yaml`) follows the same rule, with the table `recipe`.
 
 ## Demo: 5 containers, API, dashboard and Raspberry Pis
 
@@ -186,9 +179,10 @@ Then on the PC `docker compose run --rm run experiments/demo_pi.yaml` (5 rounds,
 
 All models learn a correction on top of one simple forecast, the **smoothed median**: per quarter-hour the median of 21
 values, namely the 7 days, each with the quarter-hour before and the one after. The correction is 0 before training, so
-round 0 is the smoothed median itself. On the validation days it is already 1.6% better than the 7-day median, the best
-of the four naive forecasts in the contract. So the tables answer two questions: is a model better than the best naive
-forecast of the contract, and how much of that comes from learning (columns "against start")?
+round 0 is the smoothed median itself. On the 37 validation days its mean error is already 1.7% lower than that of the
+7-day median, the best of the four naive forecasts of the protocol (160 federation households). So the tables answer two
+questions: is a model better than the best naive forecast, and how much of that comes from learning (columns "against
+start")?
 
 ## Rules that the code enforces
 
@@ -214,7 +208,8 @@ Tested on Linux with 4 CPU cores and the real `raw.zip`, with versions 1.47.0 of
 
 - From an empty environment to the 216 household files: reading the raw file took 58 seconds; the two lists in `data/`
   came out unchanged. Experiment 1 in small (`--smoke`, 21 runs) took 95 seconds.
-- 92 tests: 4 of them need Docker, 1 needs `raw.zip`. Mistakes that were planted on purpose make them fail.
+- 108 tests (30 December): 4 of them need Docker, 1 needs `raw.zip`. Mistakes that were planted on purpose make them
+  fail (`evidence/sc1_planted_mistakes.md`).
 - Experiments 1 and 3 and the recipe as a rehearsal with 160, 40 and 16 households and 3 seeds, on training and validation
   days only (102 runs, about 3 hours). Experiment 2 only over 15 rounds per setting.
 - A training process that was killed: the run is reported as FAILED within a minute and leaves no `DONE`.
@@ -230,7 +225,7 @@ own CPU build (that site was blocked; the test used the same version from anothe
 
 1. Optimizer and learning rates of the federated training: the defaults come from trials of 29 December on the
    validation days. Check them in the dry run, on validation days only. The model itself is chosen: the study of
-   30 December kept the MLP and the learning rates of the candidates (`evidence/model_study.txt`).
+   30 December kept the MLP (`evidence/model_study.txt`).
 2. Number of rounds, and `patience` for early stopping (10 epochs).
 3. Start from the smoothed median, or from the 7-day median of the contract? If no training helps a household, the start
    stays its forecast.
