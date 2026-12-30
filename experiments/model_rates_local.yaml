@@ -1,0 +1,19 @@
+# The same check as model_rates.yaml, with the same rule, but every household trains alone (14 runs, one seed, 9
+# minutes). Local-only needs its own rates: one epoch has 9 batches there, and 130 with the pooled data.
+seeds: [1]
+settings: {role: development, clients: 16, method: local, optimizer: adam}
+runs:
+  linear_lr0.00001: {model: linear, learning-rate: 0.00001}
+  linear_lr0.00003: {model: linear, learning-rate: 0.00003}
+  linear_lr0.0001:  {model: linear, learning-rate: 0.0001}
+  mlp_lr0.00003: {model: mlp, learning-rate: 0.00003}
+  mlp_lr0.0001:  {model: mlp, learning-rate: 0.0001}
+  mlp_lr0.0003:  {model: mlp, learning-rate: 0.0003}
+  mlp_lr0.001:   {model: mlp, learning-rate: 0.001}
+  cnn_lr0.00003: {model: cnn, learning-rate: 0.00003}
+  cnn_lr0.0001:  {model: cnn, learning-rate: 0.0001}
+  cnn_lr0.0003:  {model: cnn, learning-rate: 0.0003}
+  cnn_lr0.001:   {model: cnn, learning-rate: 0.001}
+  gru_lr0.0003:  {model: gru, learning-rate: 0.0003}
+  gru_lr0.001:   {model: gru, learning-rate: 0.001}
+  gru_lr0.003:   {model: gru, learning-rate: 0.003}

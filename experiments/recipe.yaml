@@ -1,5 +1,6 @@
 # The recipe for Experiment 3: which layers to fine-tune, and how long, on the 16 development households.
 # Own data: the last 2, 4 or 8 weeks before 1 October; scored on 1 October - 14 November. 3 seeds, a few minutes.
+# Start it with --rehearsal, before the tag config-v1: it then uses the FedAvg models of the rehearsal of Experiment 1.
 # A new household has 7 to 41 training days, so one epoch is only 1 or 2 steps: a higher learning rate does the same as
 # more epochs. In the trial of 29 December, 20 epochs or a rate of 0.003 for all layers made the forecasts worse.
 # Take the first row of the table "recipe" from scripts/tables.py: the lowest mean MAE over 2, 4 and 8 weeks. If the
@@ -9,7 +10,7 @@ settings:
   method: newcomer
   role: development
   clients: 16
-  shared-model: ../exp1/fedavg       # the FedAvg models of Experiment 1
+  shared-model: ../exp1/fedavg       # with --rehearsal: the models in results/rehearsal/exp1
   optimizer: adam
   learning-rate: 0.0003
 runs:

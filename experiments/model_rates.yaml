@@ -1,8 +1,9 @@
 # Before the model study: the best learning rate of each candidate, trained on the pooled data of the 16 development
 # households (15 runs, one seed, 5 minutes). With one rate for all, the study would compare rates and not models.
-# Compare the column "mae" in the first table of scripts/tables.py (23 October - 14 November). A difference below 0.1%
-# is a tie: then keep the rate in experiments/model_study.yaml. Change it only for a clear winner; if that is the
-# highest or the lowest rate of its row, try one beyond it.
+# model_rates_local.yaml does the same for local-only training. Compare the column "mae" in the first table of
+# scripts/tables.py (23 October - 14 November). A difference below 0.1% is a tie: then keep the rate in
+# experiments/model_study.yaml. Change it only for a clear winner; if that is the highest or the lowest rate of its row,
+# try one beyond it.
 seeds: [1]
 settings: {role: development, clients: 16, method: centralised, optimizer: adam}
 runs:

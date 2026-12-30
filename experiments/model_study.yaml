@@ -1,8 +1,8 @@
-# Model study: the four candidates on the 16 development households, pooled and local-only, 3 seeds (24 runs).
-# Each candidate trains with its own learning rate: on 29 December these four had the lowest mean MAE, or one less than
-# 0.04% higher. Check them first with experiments/model_rates.yaml. The MLP stays the model of this project, unless
-# another candidate has an MAE that is more than 1% lower, in the mean and at the median household, both pooled and
-# local-only, and trains at most 5 times slower.
+# Model study: the four candidates on the 16 development households, pooled and local-only, 3 seeds (24 runs, 13
+# minutes). Each candidate trains with its own learning rate: the best one, or a tie with it, in model_rates.yaml
+# (pooled) and model_rates_local.yaml (local-only). Run these two first. The MLP stays the model of this project,
+# unless another candidate has an MAE that is more than 1% lower, in the mean and in the median of the 16 household
+# errors, both pooled and local-only, and trains at most 5 times slower.
 seeds: [1, 2, 3]
 settings: {role: development, clients: 16, optimizer: adam}
 runs:
@@ -10,7 +10,8 @@ runs:
   mlp_pooled:    {model: mlp, learning-rate: 0.0003, method: centralised}
   cnn_pooled:    {model: cnn, learning-rate: 0.0001, method: centralised}
   gru_pooled:    {model: gru, learning-rate: 0.0003, method: centralised}
-  linear_local:  {model: linear, learning-rate: 0.00001, method: local}
+  # Local-only has its own rates: one epoch has 9 batches there, and 130 with the pooled data.
+  linear_local:  {model: linear, learning-rate: 0.00003, method: local}
   mlp_local:     {model: mlp, learning-rate: 0.0003, method: local}
   cnn_local:     {model: cnn, learning-rate: 0.0001, method: local}
-  gru_local:     {model: gru, learning-rate: 0.0003, method: local}
+  gru_local:     {model: gru, learning-rate: 0.001, method: local}

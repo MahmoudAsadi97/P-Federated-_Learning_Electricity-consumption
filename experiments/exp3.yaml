@@ -6,7 +6,7 @@ settings:
   role: new
   clients: 40
   shared-model: ../exp1/fedavg       # the FedAvg model of Experiment 1 with the same seed
-  finetune-layers: all               # the recipe: choose it with experiments/recipe.yaml
+  finetune-layers: all               # the recipe: choose it with recipe.yaml, before the tag config-v1
   optimizer: adam
   learning-rate: 0.0003
   newcomer-epochs: 5

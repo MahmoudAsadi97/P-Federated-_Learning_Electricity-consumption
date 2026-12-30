@@ -20,11 +20,12 @@ NOTES = {"training": "Do not compare the minutes and the seconds per round of Fe
 
 
 def overall(scores, naive):
-    """One row per variant: means over the households, and the comparison with the best naive forecast and the start."""
+    """One row per variant: mean and median over the households, compared with the best naive forecast and the start."""
     everything = pd.concat([scores, naive])
     table = pd.DataFrame({metric: per_household(everything, metric).mean() for metric in METRICS})
     mae = per_household(everything)
-    table.insert(1, "median mae", mae.median())
+    for metric in METRICS:
+        table.insert(table.columns.get_loc(metric) + 1, f"median {metric}", per_household(everything, metric).median())
     for words, other in (("naive", best_naive(mae)), ("start", START)):
         against = pd.DataFrame({name: compare(mae[name], mae[other]) for name in mae}).T
         table[f"against {words} %"], table[f"better than {words} %"] = against["mean change %"], against["better %"]
@@ -51,7 +52,7 @@ def training(folder):
 
 
 def criteria(scores, mae):
-    """Success criteria 2, 3, 4 and 6 in words; criterion 5 is the table `overall`."""
+    """Success criteria 2, 3, 4 and 6 in words; criterion 5 is in the tables `overall` and `three_methods`."""
     seeds, best = scores[scores.variant == "fedavg"].groupby("seed").mae.mean(), best_naive(mae)
     spread = 100 * (seeds.max() - seeds.min()) / seeds.min()
     naive, start, local, shared = (compare(mae[PRIMARY], mae[other]) for other in (best, START, "local", "fedavg"))
@@ -72,14 +73,20 @@ def main(folder):
     naive = naive_scores(sorted(scores.household.unique()), scores.split.iloc[0])
     mae, variants = per_household(pd.concat([scores, naive])), sorted(set(scores.variant))
     group = pd.read_csv(HOUSEHOLD_LIST).set_index("meter").group
-    tables = {"overall": overall(scores, naive), "training": training(folder),
-              "mae_per_type": mae.groupby(group[mae.index], sort=False).mean().T}
+    tables = {"overall": overall(scores, naive), "training": training(folder)}
+    for metric in METRICS:
+        table = per_household(pd.concat([scores, naive]), metric)
+        tables[f"{metric}_per_type"] = table.groupby(group[table.index], sort=False).mean().T
     if PRIMARY in mae:
-        for words, other in (("naive", best_naive(mae)), ("start", START), ("local", "local"), ("shared", "fedavg")):
+        for words, other in (("naive", best_naive(mae)), ("7-day-median", "7-day median"), ("start", START),
+                             ("local", "local"), ("shared", "fedavg")):
             tables[f"{PRIMARY}_against_{words}"] = compare_groups(mae[PRIMARY], mae[other])
     if "fedavg" in mae:
         others = [best_naive(mae), START, *variants]
         tables["fedavg_against"] = pd.DataFrame({name: compare(mae.fedavg, mae[name]) for name in others}).T
+    if {"fedavg", "gossip", "hybrid"} <= set(variants):  # criterion 5
+        means, pairs = tables["overall"][METRICS], (("gossip", "fedavg"), ("hybrid", "fedavg"), ("hybrid", "gossip"))
+        tables["three_methods"] = pd.DataFrame({f"{a} minus {b}": means.loc[a] - means.loc[b] for a, b in pairs}).T
     if "weeks1" in mae:                                  # Experiment 3; 1 week is the shared model itself
         tables["weeks"] = pd.DataFrame({name: compare(mae[name], mae.weeks1) for name in variants}).T
         tables["weeks"].insert(0, "training days", scores.groupby("variant").samples.first())

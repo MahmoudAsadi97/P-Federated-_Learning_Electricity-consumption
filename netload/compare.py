@@ -14,8 +14,8 @@ from netload.store import load_household
 from netload.windows import day_table
 
 TIE_KW = 1e-6              # a smaller difference is rounding, not a better forecast
-AGREED = ["yesterday", "same weekday last week", "7-day mean", "7-day median"]      # naive forecasts of the contract
-START = "smoothed median"  # not in the contract: every model starts here, so it shows what comes without learning
+AGREED = ["yesterday", "same weekday last week", "7-day mean", "7-day median"]      # naive forecasts of the protocol
+START = "smoothed median"  # not one of these four: every model starts here, so it shows what comes without learning
 
 
 def run_folders(experiment):

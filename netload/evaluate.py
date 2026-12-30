@@ -33,7 +33,7 @@ def seasonal_error(days, table):
 
 
 def naive_forecasts(x):
-    """Return the four naive forecasts of the contract, and the smoothed median from which every model starts."""
+    """Return the four naive forecasts of the protocol, and the smoothed median from which every model starts."""
     week = x.reshape(-1, INPUT_DAYS, QUARTERS)
     wide = np.pad(week, ((0, 0), (0, 0), (1, 1)), mode="edge")                  # 98 values per day
     near = np.concatenate([wide[:, :, :-2], week, wide[:, :, 2:]], axis=1)      # 21 values per quarter-hour
