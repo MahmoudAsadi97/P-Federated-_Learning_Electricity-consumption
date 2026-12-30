@@ -5,6 +5,6 @@ settings:
   clients: 5               # the server starts when this many clients are connected
   num-server-rounds: 3     # every round is one full local epoch, as in Experiment 1
   round-timeout: 80        # seconds to wait for a lost client: once for training and once for scoring
-  # shared-model: ../exp1/fedavg      # after Experiment 1: start from its model, so that the forecasts look like one
+  #shared-model: ../exp1/fedavg       # after Experiment 1: start from its model, so that the forecasts look like one
 runs:
   containers: {}

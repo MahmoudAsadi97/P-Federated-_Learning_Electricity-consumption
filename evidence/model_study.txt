@@ -3,7 +3,9 @@ date:     2026-12-30 18:20 (Brussels), runs made on the same day
 code:     commit 793f6d0, branch starter
 machine:  Linux, 4 processor cores, no GPU, PyTorch 2.9.1
 run by:   an AI assistant (Claude Code) on a Linux machine in the cloud; the author has not repeated it yet
+repeated: every run was made twice, in two copies of the repository on this machine; all scores are the same, only the times differ
 data:     16 development households; score on 23 October - 14 November 2024 (15 days); test period closed
+units:    mae, rmse and peak_error in kW; mase and r2 have no unit
 commands: python -m netload.runner experiments/model_study.yaml; python scripts/tables.py results/model_study
 
 scored on the split 'report'

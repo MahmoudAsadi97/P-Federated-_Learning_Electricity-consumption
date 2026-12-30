@@ -3,10 +3,11 @@
 python -m netload.leak_check              check the newest run in out/
 python -m netload.leak_check <run>        check an older one: a folder name in out/<household>/messages
 
-It finds 8 or more readings in a row that were copied, also when they are scaled or have the other sign, and one single
-reading that is sent unchanged in the place of a number. It does not find a single reading that was scaled, readings in
-another order, their differences, readings plus a constant or readings added to real weights, and it says nothing about
-what somebody could work out from the weights themselves.
+It looks for 8 or more readings in a row that were copied, also when they are scaled or have the other sign, and for one
+single reading that is sent unchanged in the place of a number. It skips 8 readings with fewer than 4 different values,
+because a flat piece proves nothing. So it does not find readings of hours in which the load hardly changes. It also
+does not find a single reading that was scaled, readings in another order, their differences, readings plus a constant
+or readings added to real weights, and it says nothing about what somebody could work out from the weights themselves.
 """
 import sys
 from pathlib import Path

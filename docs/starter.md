@@ -20,7 +20,7 @@ your coach has accepted it. Then, while no run is going on (`git switch main` ta
 
 | File | What it does | Know it |
 |---|---|---|
-| `netload/config.py` | every number of the protocol: split dates, household types, paths | line by line |
+| `netload/config.py` | the fixed numbers of the data: split dates, household types, the draw, paths | line by line |
 | `netload/ingest.py`, `clock.py`, `households.py`, `export.py` | raw zip -> household lists and one `.npz` file per household (PC only) | main idea |
 | `netload/store.py`, `windows.py`, `evaluate.py` | the loader, the windows and calendar columns, the metrics and naive forecasts | line by line |
 | `netload/models.py`, `training.py` | four candidate models and THE training function that every variant uses | line by line |
@@ -65,7 +65,9 @@ Then the experiments, in this order (times on 4 CPU cores):
     python -m netload.runner experiments/exp1.yaml --rehearsal   # Experiment 1 without the test period; 2.5 hours
     python scripts/tables.py results/rehearsal/exp1              # tables and criteria; then scripts/figures.py
     python -m netload.runner experiments/recipe.yaml --rehearsal # recipe for new households, from these models; minutes
-    # fix all settings, also the recipe in exp3.yaml; tag config-v1; set test-period-open = true in pyproject.toml; commit
+    python scripts/tables.py results/rehearsal/recipe            # its table "recipe"; the rule is in recipe.yaml
+    # fix all settings, also the recipe in exp3.yaml, and commit them; then: git tag config-v1
+    # only after the tag: set test-period-open = true in pyproject.toml, and commit only this line
     python -m netload.runner experiments/exp1.yaml               # refused until the test period is open; 2.5 hours
     python -m netload.runner experiments/exp3.yaml               # new households; needs Experiment 1; minutes
     python -m netload.runner experiments/exp2.yaml               # local epochs and participation; 3 hours
@@ -111,9 +113,11 @@ Experiment 1, and the test period stays closed.
   same path. Check in the new one, before its first FedAvg run: `curl http://127.0.0.1:39091/health` must fail. Did it
   happen anyway? Stop the old server and start the same command again: only the failed runs are repeated.
 
-Every run stores its scores for one split. While the test period is closed, 1 - 22 October chooses the round or epoch and
-23 October - 14 November gives the score, so no score comes from the days that chose its round or epoch. When it is open,
-all validation days choose and 15 November - 31 December gives the score.
+Every run stores its scores for one split. In the final runs of Experiments 1 to 3 (`test-metrics: true`) all validation
+days choose the round or epoch, and 15 November - 31 December gives the score. In all other runs 1 - 22 October chooses
+and 23 October - 14 November gives the score, so no score comes from the days that chose its round or epoch. The runs
+for new households (`recipe.yaml` and `exp3.yaml`) choose nothing: with `--rehearsal` or `--smoke` they are scored on
+all validation days, 1 October - 14 November.
 
 **Choosing a learning rate** (`model_rates.yaml`, `model_rates_local.yaml`, `dry_run.yaml`): compare the column `mae` in the
 first table of `scripts/tables.py`. Below 0.1% difference it is a tie, and the rate in the starter stays. The recipe for
@@ -128,8 +132,10 @@ This starts the server, 5 clients, the run in `experiments/demo.yaml` (3 rounds)
 and the dashboard (http://localhost:8501). The clients run the same code and files as the simulation; Flower sends them
 the code. Container 1 to 5 are the demo households of `data/households.csv`; each sees only its own file, read-only, and
 writes only in its own folder `out/<household>/`: `messages/` (a copy of every reply), `log.csv` (seconds and memory per
-message) and `forecast.npz` (second view of the dashboard, empty without a container or a Raspberry Pi). Start a run again
-with `docker compose run --rm run`.
+message) and `forecast.npz`. The second view of the dashboard shows this file, but only of household 41, the first
+container. For another household, start the dashboard without Docker (see below) and write `OWN_FOLDER=out/1774` before
+its command; the folder of a Raspberry Pi must be copied to the PC first. Start a run again with
+`docker compose run --rm run`.
 
 The model of a demo is not trained before, so after 3 rounds its forecast is still almost the smoothed median. After
 Experiment 1, remove the `#` before `shared-model` in `experiments/demo.yaml`: the demo then starts from that model.
@@ -145,9 +151,11 @@ The data-locality test:
     python -m netload.leak_check          # newest run: only weights and summary numbers, no readings?
     pytest -m docker                      # the demo tests, with a client that leaks on purpose (about 3 minutes)
 
-The check finds 8 or more copied readings in a row, at any scale or sign, and a single reading that is sent unchanged in
-place of a number. It does not find a single reading that was scaled, nor reordered or otherwise changed readings. The
-files in `out/` and `results/demo/` belong to the containers: delete them with `sudo rm -r`.
+The check looks for 8 or more copied readings in a row, at any scale or sign, and for a single reading that is sent
+unchanged in place of a number. It skips 8 readings with fewer than 4 different values, because such a flat piece proves
+nothing. So it does not find readings of hours in which the load hardly changes: household 695 has 52 of them in a row.
+It also does not find a single reading that was scaled, nor reordered or otherwise changed readings. The files in `out/`
+and `results/demo/` belong to the containers: delete them with `sudo rm -r`.
 
 **Raspberry Pi** (64-bit system, Python 3.11 or newer). It needs no Docker and no copy of this project, only its own file.
 The PC must be reachable on **TCP port 8000**. Household 1774 is `pi-1` and 1937 is `pi-2`. In this example the PC has the
@@ -230,6 +238,7 @@ own CPU build (that site was blocked; the test used the same version from anothe
 3. Start from the smoothed median, or from the 7-day median of the contract? If no training helps a household, the start
    stays its forecast.
 4. The optimizer starts fresh in every round and epoch, in all variants, so that they stay comparable.
-5. Gossip: random pairs, both nodes take the average. Megabytes: 2 per pair, 2 per client for a FedAvg round, and
-   hybrid pays for both. Sending models only for scoring is listed separately (`evaluation-megabytes`).
+5. Gossip: random pairs, both nodes take the average. Megabytes: 2 models per pair, 2 models per client for a FedAvg
+   round, and hybrid pays for both. One MLP has 0.34 MB. Sending models only for scoring is listed separately
+   (`evaluation-megabytes`).
 6. The licence (`LICENSE`, Apache 2.0) came with the Flower quickstart; check that it is the one you want.

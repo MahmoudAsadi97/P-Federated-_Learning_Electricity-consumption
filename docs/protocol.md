@@ -69,8 +69,8 @@ The rules are fixed before the final runs, so that no choice can follow from a t
 | Topic | Rule | In the code |
 |---|---|---|
 | Main measure | MAE in kW, because the models are trained on the absolute error | `evaluate.mae` |
-| Other measures | RMSE in kW. MASE: MAE divided by the MAE of the forecast “yesterday” on the household’s own training days. R², not defined for a flat series. Peak error: distance between the highest forecast and the highest actual value of the day. No percentage errors, because net load crosses zero | `evaluate.score` |
-| Reported | For every measure: the mean and the median over all households, and the mean per household type | `scripts/tables.py` |
+| Other measures | RMSE, the root mean squared error, in kW. MASE: MAE divided by the MAE of the forecast “yesterday” on the household’s own training days. R², not defined for a flat series. Peak error: distance between the highest forecast and the highest actual value of the day. No percentage errors, because net load crosses zero | `evaluate.score` |
+| Reported | For every measure: the mean and the median over all households, and the mean per household type. For the MAE also the share of households that improve, against the best naive forecast and against the start | `scripts/tables.py` |
 | Better | A lower MAE, averaged over the 3 seeds. A difference below 0.000001 kW is a tie and is counted separately | `compare.compare` |
 | Test | Two-sided paired Wilcoxon test over the households, α = 0.05, zeros kept (Pratt). One p-value for all households. For the 8 types a Holm correction. Difference and p-value are reported in every case. For sub-question 7 the same comparison is made for households with and without solar panels, a heat pump and an electric vehicle. These six p-values are not corrected: the groups overlap, so they only describe | `compare.compare_groups` |
 | Small groups | With 5 households per type no test can reach 0.05 (smallest possible p = 0.0625), and with 10 it is weak. The report says so next to the table | – |
