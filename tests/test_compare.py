@@ -78,9 +78,9 @@ def test_holm_by_hand():
 
 
 def test_the_fewest_weeks_need_a_gain_and_a_corrected_p_value():
-    table = pd.DataFrame({"median change kW": [0.0, 0.1, -0.1, -0.1, -0.2],
-                          "p corrected": [np.nan, 0.01, 0.06, 0.04, 0.01]}, index=[f"weeks{n}" for n in range(1, 6)])
-    assert weeks_needed(table) == "weeks4"               # 2 weeks are worse, 3 weeks are not significant
+    table = pd.DataFrame({"median change kW": [0.0, 0.0, -0.1, -0.1, -0.2],
+                          "p corrected": [np.nan, 0.01, 0.05, 0.04, 0.01]}, index=[f"weeks{n}" for n in range(1, 6)])
+    assert weeks_needed(table) == "weeks4"               # 2 weeks change nothing, 3 weeks are exactly at the limit
     assert weeks_needed(table[:3]) is None
 
 
@@ -123,7 +123,8 @@ def make_tables(folder, monkeypatch, homes, errors):
     import tables
 
     def rows(variant, values):
-        facts = {"household": homes.meter, "split": "report", "seed": 1, "forecast-seconds": 0.001, "samples": 7}
+        facts = {"household": homes.meter, "split": "report", "seed": 1, "samples": 7,
+                 "forecast-seconds": np.arange(len(homes)) ** 2 / 1000}
         return pd.DataFrame({"variant": variant, **facts, **{metric: values for metric in tables.METRICS}})
 
     naive = {START: 4.0, **dict.fromkeys(AGREED, 6.0)}
@@ -131,11 +132,12 @@ def make_tables(folder, monkeypatch, homes, errors):
     monkeypatch.setattr(tables, "naive_scores", lambda *_: pd.concat([rows(*item) for item in naive.items()]))
     monkeypatch.setattr(tables, "training", lambda _: pd.DataFrame())
     folder.mkdir()
-    tables.main(folder)
+    for _ in range(2):                                   # a second time must work too
+        tables.main(folder)
     return lambda name: pd.read_csv(folder / f"tables/{name}.csv", index_col=0)
 
 
-def test_the_tables_of_experiment_1_by_hand(tmp_path, monkeypatch):
+def test_the_tables_of_experiment_1_by_hand(tmp_path, monkeypatch, capsys):
     homes = pd.read_csv(HOUSEHOLD_LIST).iloc[[0, 1, 2, 27]]          # three households of one type, one of the next
     table = make_tables(tmp_path / "exp1", monkeypatch, homes, {
         "fedavg": [1.0, 2.0, 6.0, 3.0], "gossip": [2.0, 3.0, 10.0, 9.0], "hybrid": [1.0, 4.0, 7.0, 4.0],
@@ -143,7 +145,7 @@ def test_the_tables_of_experiment_1_by_hand(tmp_path, monkeypatch):
     overall, methods = table("overall"), table("three_methods")
     fedavg = overall.loc["fedavg"]
     assert overall.index[0] == "finetune_all"            # the lowest MAE on top
-    assert fedavg["ms per forecast"] == pytest.approx(1)
+    assert fedavg["ms per forecast"] == pytest.approx(3.5)                               # the mean of 0, 1, 4 and 9
     assert fedavg["against naive %"] == -50 and fedavg["against start %"] == -25         # a mean of 3 against 6 and 4
     assert fedavg["better than naive %"] == 75           # the third household is equal
     for metric in ("mae", "rmse", "mase", "r2", "peak_error"):
@@ -154,12 +156,22 @@ def test_the_tables_of_experiment_1_by_hand(tmp_path, monkeypatch):
     # The mean of finetune_all is 1.5. The others have 6 (naive forecasts), 4 (start), 5 (local) and 3 (fedavg)
     for other, change in (("naive", -75), ("7-day-median", -75), ("start", -62.5), ("local", -70), ("shared", -50)):
         assert table(f"finetune_all_against_{other}")["mean change %"][0] == pytest.approx(change)
+    printed = capsys.readouterr().out
+    assert all(words in printed for words in ("split 'report'\n", "\noverall\n", "\nsuccess criteria\n2. "))
+
+
+def test_the_tables_of_a_folder_with_only_the_three_methods(tmp_path, monkeypatch):
+    homes = pd.read_csv(HOUSEHOLD_LIST)[:8]
+    table = make_tables(tmp_path / "three", monkeypatch, homes, {"fedavg": 1.0, "gossip": 2.0, "hybrid": 4.0})
+    assert table("three_methods").mae.tolist() == [1, 3, 2]
+    assert table("fedavg_against")["mean change %"].tolist()[2:] == [0, -50, -75]        # after two naive forecasts
 
 
 def test_the_tables_of_experiment_3_and_of_the_recipe_by_hand(tmp_path, monkeypatch, capsys):
     homes, steps = pd.read_csv(HOUSEHOLD_LIST).query("role == 'new'")[:8], np.arange(1, 9) / 10
     weeks = make_tables(tmp_path / "exp3", monkeypatch, homes, {
         "weeks1": 2.0, "weeks2": 2 + steps, "weeks3": 2 - steps})("weeks")
+    assert weeks.columns[0] == "training days" and weeks["training days"].tolist() == [7, 7, 7]
     assert weeks["mean change %"].tolist() == pytest.approx([0, 22.5, -22.5])            # 0.45 against 2: weeks1
     assert weeks["p corrected"].tolist()[1:] == pytest.approx([2 / 2 ** 8 * 2] * 2)      # Holm: 2 tests
     assert "a significant gain needs weeks3" in capsys.readouterr().out                  # 2 weeks make it worse

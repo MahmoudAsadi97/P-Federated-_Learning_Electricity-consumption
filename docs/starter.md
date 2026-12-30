@@ -216,7 +216,7 @@ Tested on Linux with 4 CPU cores and the real `raw.zip`, with versions 1.47.0 of
 
 - From an empty environment to the 216 household files: reading the raw file took 58 seconds; the two lists in `data/`
   came out unchanged. Experiment 1 in small (`--smoke`, 21 runs) took 95 seconds.
-- 120 tests (repeated on 30 December): 4 of them need Docker, 1 needs `raw.zip`. Mistakes that were planted on purpose
+- 121 tests (repeated on 30 December): 4 of them need Docker, 1 needs `raw.zip`. Mistakes that were planted on purpose
   make them fail (`evidence/sc1_planted_mistakes.md`).
 - Experiments 1 and 3 and the recipe as a rehearsal with 160, 40 and 16 households and 3 seeds, on training and validation
   days only (102 runs, about 3 hours). Experiment 2 only over 15 rounds per setting.

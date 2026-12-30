@@ -150,6 +150,7 @@ def test_a_run_loads_the_scored_days_once_and_last(method, settings, monkeypatch
         (gossip if method == "gossip" else variants).main(folder)
     assert used.count("train") >= 8 and used.count("choose") >= 8              # 8 households
     assert used.count("report") == 8 and used[-1] == "report"                  # each one is scored once, at the end
+    assert 0 < json.loads((Path(settings["results-dir"]) / "results.json").read_text())["seconds"] < 600
     for name in ("rounds.csv", "model.pt"):                                    # local-only has a model per household
         assert (Path(settings["results-dir"]) / name).exists() == (method != "local")
 
