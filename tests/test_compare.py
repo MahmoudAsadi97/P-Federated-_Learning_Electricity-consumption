@@ -63,6 +63,8 @@ def test_better_equal_and_worse_by_hand():
     assert result["median change kW"] == pytest.approx(-0.1)
     assert [result["from %"], result["to %"]] == pytest.approx([23.07, 88.24], abs=0.01)         # Wilson, 95%
     assert compare(other, other)["p"] == 1
+    two_each = compare(other + [-0.4, -0.3, 0.1, 0.2, 0], other)                  # 2 better, 2 worse, 1 equal
+    assert two_each["p"] == pytest.approx(2 * 6 / 2 ** 4)                         # 6 of 16 patterns are as far out
 
 
 def test_five_households_can_never_reach_five_percent():
