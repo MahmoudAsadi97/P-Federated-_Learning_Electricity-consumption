@@ -5,9 +5,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from netload.compare import (compare, compare_groups, converged_round, holm, per_household, read_scores,
-                             weeks_needed)
-from netload.config import HOUSEHOLD_LIST
+from netload import results
+from netload.compare import (AGREED, START, best_naive, compare, compare_groups, converged_round, holm, naive_scores,
+                             per_household, read_scores, weeks_needed)
+from netload.config import HOUSEHOLD_LIST, ROOT
+from netload.evaluate import naive_table
 
 
 def write_run(experiment, name, mae, done=True):
@@ -23,7 +25,8 @@ def write_run(experiment, name, mae, done=True):
 def test_the_average_over_the_seeds_is_taken_per_household(tmp_path):
     write_run(tmp_path, "local_s1", [1.0, 4.0])
     write_run(tmp_path, "local_s2", [3.0, 2.0])
-    assert per_household(read_scores(tmp_path)).local.tolist() == [2.0, 3.0]
+    write_run(tmp_path, "local_s3", [8.0, 3.0])
+    assert per_household(read_scores(tmp_path)).local.tolist() == [4.0, 3.0]     # the median would give 3 and 3
 
 
 def test_a_missing_run_or_seed_is_not_averaged_away(tmp_path):
@@ -45,10 +48,11 @@ def test_experiment_2_is_compared_with_fedavg_of_the_same_seeds(tmp_path):
 
 
 def test_better_equal_and_worse_by_hand():
-    other = pd.Series([1.0, 1.0, 1.0, 1.0, 1.0])
+    other = pd.Series([1.0, 2.0, 3.0, 4.0, 5.0])
     result = compare(other + [-0.3, -0.1, 1e-9, 0.2, -0.2], other)               # the third difference is rounding
     assert (result["better"], result["equal"], result["worse"], result["better %"]) == (3, 1, 1, 60)
-    assert result["mean change %"] == pytest.approx(-8) and result["median change kW"] == pytest.approx(-0.1)
+    assert result["mean change %"] == pytest.approx(-100 * 0.4 / 15)              # the sum of `other` is 15
+    assert result["median change kW"] == pytest.approx(-0.1)
     assert result["from %"] < 60 < result["to %"]
     assert compare(other, other)["p"] == 1
 
@@ -70,15 +74,62 @@ def test_the_fewest_weeks_need_a_gain_and_a_corrected_p_value():
     assert weeks_needed(table[:3]) is None
 
 
-def test_groups_cover_the_8_types_and_the_3_attributes():
+@pytest.mark.parametrize("label, types", [("heat pump", "WP"), ("electric vehicle", "EV"),
+                                          ("solar panels", "enkel_ZP|met_ZP")])
+def test_groups_cover_the_8_types_and_the_3_attributes(label, types):
     homes = pd.read_csv(HOUSEHOLD_LIST).query("role == 'federation'").set_index("meter")
     other = pd.Series(1.0, index=homes.index)
-    table = compare_groups(other - 0.1 * homes.group.str.contains("WP"), other).set_index("group")
+    table = compare_groups(other - 0.1 * homes.group.str.contains(types), other).set_index("group")
     assert table.households.tolist() == [160] + [20] * 8 + [80] * 6
-    assert table.better["with heat pump"] == 80 and table.better["without heat pump"] == 0
+    assert table.better[f"with {label}"] == 80 and table.better[f"without {label}"] == 0
     assert table["p corrected"].count() == 8
 
 
 def test_converged_at_90_percent_of_the_whole_improvement():
     assert converged_round([10, 6, 2, 1.0, 0, 0.5]) == 3                    # 10 - 0.9 x 10 = 1: reached in round 3
     assert converged_round([1, 2, 3]) == 0                                  # never better than the naive forecast
+
+
+def test_the_average_of_a_run_is_the_mean_over_the_households():
+    rows = [dict.fromkeys(results.METRICS, value) for value in (1.0, 2.0, 6.0)]
+    assert results.averages(rows) == dict.fromkeys(results.METRICS, 3.0)                 # the median would be 2
+
+
+def test_the_best_naive_forecast_is_the_one_of_the_four_with_the_lowest_mean():
+    mae = pd.DataFrame({"yesterday": [1.0, 1.0, 100.0], "same weekday last week": 9.0, "7-day mean": 4.0,
+                        "7-day median": 5.0, START: 0.0})
+    assert best_naive(mae) == "7-day mean"               # yesterday has the lowest median; the start is not one of them
+
+
+def test_the_naive_forecasts_are_scored_on_the_days_of_the_models(households, tables):
+    meter, group = households[0]["meter"], households[0]["group"]
+    by_hand = [row["mae"] for row in naive_table(meter, group, *tables[0], "report")]
+    assert naive_scores([meter], "report").mae.tolist() == by_hand
+
+
+def test_the_tables_of_an_experiment_by_hand(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(ROOT / "scripts")
+    import tables
+    homes = pd.read_csv(HOUSEHOLD_LIST).drop_duplicates("group")[:3]                     # one of each of three types
+
+    def rows(variant, *values):                          # the same three values for every measure
+        facts = {"household": homes.meter, "split": "report", "seed": 1, "forecast-seconds": 0.001}
+        return pd.DataFrame({"variant": variant, **facts, **{metric: values for metric in tables.METRICS}})
+
+    scores = pd.concat([rows("fedavg", 1.0, 2.0, 6.0), rows("gossip", 2.0, 3.0, 10.0), rows("hybrid", 1.0, 4.0, 7.0)])
+    naive = pd.concat([rows(name, 6.0, 6.0, 6.0) for name in [*AGREED, START]])
+    monkeypatch.setattr(tables, "read_scores", lambda _: scores)
+    monkeypatch.setattr(tables, "naive_scores", lambda *_: naive)
+    monkeypatch.setattr(tables, "training", lambda _: pd.DataFrame())
+    tables.main(tmp_path)
+
+    def table(name):
+        return pd.read_csv(tmp_path / f"tables/{name}.csv", index_col=0)
+
+    fedavg, methods = table("overall").loc["fedavg"], table("three_methods")
+    assert fedavg["against naive %"] == -50              # a mean of 3 against 6
+    assert fedavg["better than naive %"] == pytest.approx(200 / 3)                       # the third household is equal
+    for metric in tables.METRICS:
+        assert fedavg[metric] == 3 and fedavg[f"median {metric}"] == 2
+        assert table(f"{metric}_per_type").loc["gossip", homes.group].tolist() == [2, 3, 10]
+        assert methods[metric].tolist() == [2, 1, -1]    # gossip - fedavg, hybrid - fedavg, hybrid - gossip

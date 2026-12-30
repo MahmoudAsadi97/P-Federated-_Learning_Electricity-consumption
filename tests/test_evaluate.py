@@ -65,3 +65,15 @@ def test_the_test_period_is_closed():
     days = np.arange("2024-01-01", "2025-01-01", dtype="datetime64[D]")          # invented: no real score can leak
     with pytest.raises(PermissionError):
         evaluate.naive_table(1, "geen_ZP", days, np.ones((366, 96)), split="test")
+
+
+def test_peak_error_compares_the_two_highest_values_of_a_day():
+    actual = np.array([[1.0, 5.0, -8.0], [0.0, 2.0, -1.0]])          # 8 kW of solar export is not the peak
+    forecast = np.array([[3.0, 1.0, 0.0], [6.0, 2.0, 0.0]])          # one peak 2 kW too low, one 4 kW too high
+    assert evaluate.peak_error(actual, forecast) == 3.0              # (|5 - 3| + |2 - 6|) / 2
+
+
+def test_no_metric_is_rounded():
+    small = evaluate.score(ACTUAL / 3000, FORECAST / 3000, divisor=0.5 / 3000)     # the example at the top, but small
+    assert small == pytest.approx({"mae": 1 / 3000, "rmse": 1.5 / 3000, "mase": 2, "r2": 1 - 18 / 34,
+                                   "peak_error": 2.5 / 3000})

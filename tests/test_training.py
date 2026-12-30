@@ -94,3 +94,10 @@ def test_the_centralised_model_stops_on_the_days_that_choose(settings, files, tm
     monkeypatch.setattr(variants, "pooled", lambda files, split: used.append(split) or pooled(files, split))
     variants.centralised_model(files, settings, tmp_path, "choose")
     assert used == ["train", "choose"]
+
+
+def test_training_minimises_the_absolute_error(settings):
+    settings = {**settings, "model": "linear"}
+    data = {"inputs": torch.zeros(2, 680), "targets": torch.tensor([[1.0], [3.0]]).repeat(1, 96)}
+    loss = train(new_model(settings), data, settings, shuffler(1, 1, 1))
+    assert loss == pytest.approx(2.0)                    # the first forecast is 0: (1 + 3) / 2, the squared error is 5

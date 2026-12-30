@@ -1,8 +1,10 @@
 """Success criterion 1: complete series, correct labels, correct rows, clean lists."""
 import csv
+import hashlib
 import io
 import zipfile
 from collections import Counter
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -11,6 +13,7 @@ import pytest
 from brussels import AUTUMN, SPRING, count_labels, readings_per_day
 from netload.config import RAW_ZIP
 from netload.ingest import net_load_kw
+from netload.store import household_files
 from netload.windows import day_table
 
 
@@ -111,3 +114,20 @@ def test_lists_are_160_40_16_disjoint_and_unflagged(households, flagged):
 
 def test_demo_devices_are_federation_households(households):
     assert {row["role"] for row in households if row["demo"]} == {"federation"}
+
+
+def test_household_files_gives_one_role_and_mixes_the_types(households):
+    for role, number in (("federation", 160), ("new", 40), ("development", 16)):
+        group = {row["meter"]: row["group"] for row in households if row["role"] == role}
+        meters = [int(Path(file).stem) for file in household_files(role)]
+        assert len(meters) == number and sorted(meters) == sorted(group)
+        assert all(len({group[meter] for meter in meters[n: n + 8]}) == 8 for n in range(0, number, 8))
+
+
+def test_the_list_is_never_drawn_again(households):
+    text = " ".join(f"{row['meter']} {row['group']} {row['role']} {row['demo']}" for row in households)
+    assert hashlib.sha256(text.encode()).hexdigest()[:12] == "224077357db6"          # the draw of 29 December
+
+
+def test_every_file_holds_the_meter_and_type_of_the_list(households, homes):
+    assert [(home["meter"], home["group"]) for home in homes] == [(row["meter"], row["group"]) for row in households]

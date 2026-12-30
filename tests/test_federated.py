@@ -8,7 +8,7 @@ import pytest
 from flwr.app import ArrayRecord, ConfigRecord, Context, RecordDict
 
 from fake_grid import FakeGrid
-from netload import client_app, gossip, server_app
+from netload import client_app, gossip, server_app, variants
 from netload.client_app import own_file
 from netload.store import household_files
 from netload.strategy import SeededFedAvg
@@ -130,3 +130,20 @@ def test_a_container_reads_only_the_file_named_in_its_node_config(settings, inve
     node, run = {"data-file": str(invented / "processed/households/895.npz")}, {**settings, "data-dir": ""}
     context = Context(run_id=1, node_id=1, node_config=node, state=RecordDict(), run_config=run)
     assert own_file(context) == node["data-file"] and load_samples(own_file(context), "train")["meter"] == 895
+
+
+@pytest.mark.parametrize("method", ["local", "centralised", "gossip", "fedavg"])
+def test_a_run_loads_the_scored_days_once_and_last(method, settings, monkeypatch):
+    used = []
+    for module in (variants, gossip, client_app):
+        monkeypatch.setattr(module, "load_samples",
+                            lambda file, split, *lock: used.append(split) or load_samples(file, split, *lock))
+    if method == "fedavg":
+        run_server(settings, seed=1)
+    else:
+        folder = Path(settings["results-dir"])
+        folder.mkdir()
+        (folder / "settings.json").write_text(json.dumps({**settings, "method": method}))
+        (gossip if method == "gossip" else variants).main(folder)
+    assert used.count("train") >= 8 and used.count("choose") >= 8              # 8 households
+    assert used.count("report") == 8 and used[-1] == "report"                  # each one is scored once, at the end
