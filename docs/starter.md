@@ -39,6 +39,8 @@ coach has accepted the starter. Then, while no run is going on (`git switch main
 | `netload/recorder.py`, `leak_check.py` | containers and Raspberry Pis: a copy of every reply, and the data-locality test | line by line, except the memory part |
 | `compose.yaml`, `Dockerfile`, `Dockerfile.web`, `web/` | the demo: server, 5 clients, API and dashboard | main idea |
 | `tests/` | one file per part | what each test proves; not how `fake_grid.py` and `test_demo.py` work |
+| `notebooks/03_one_sample_by_hand.ipynb`, `04_which_model.ipynb` | one sample rebuilt from the raw file; the choice of the model | line by line |
+| `docs/protocol.md`, `docs/deviations.md`, `evidence/` | the rules; the differences from the contract; the logs behind the results | every line |
 
 "Line by line" is what the jury can ask about. All defaults are in `[tool.flwr.app.config]` in `pyproject.toml`; an
 experiment file only names what differs.
@@ -226,8 +228,9 @@ own CPU build (that site was blocked; the test used the same version from anothe
 
 ## Open decisions
 
-1. Model, optimizer and learning rates: the defaults come from trials of 29 December on the validation days. Check them
-   in the model study (`experiments/model_study.yaml`) and the dry run, on validation days only.
+1. Optimizer and learning rates of the federated training: the defaults come from trials of 29 December on the
+   validation days. Check them in the dry run, on validation days only. The model itself is chosen: the study of
+   30 December kept the MLP and the learning rates of the candidates (`evidence/model_study.txt`).
 2. Number of rounds, and `patience` for early stopping (10 epochs).
 3. Start from the smoothed median, or from the 7-day median of the contract? If no training helps a household, the start
    stays its forecast.

@@ -19,9 +19,9 @@ There are at least 292 unflagged candidates per group. The planned split uses 20
 
 For the seven-day history and next-day target, require eight consecutive 96-interval local days. Excluding windows touching 31 March or 27 October leaves 343 calendar targets per complete meter, including all 47 test dates. This choice leaves performance on affected windows unmeasured.
 
-## Open question
+## Open question, answered
 
-Seven days of history permit a prediction but provide no complete labelled training example for this input length. Define the one-week reference case before running the unseen-household experiment.
+Seven days of history permit a prediction but provide no complete labelled training example for this input length. In the unseen-household experiment, one week of own data therefore means the shared model without fine-tuning. This is line 4 of the [deviations](deviations.md) and a question to the coach.
 
 ## Household eligibility · Howest subquestion 5
 
@@ -29,4 +29,24 @@ Seven days of history permit a prediction but provide no complete labelled train
 
 Seven solar-labelled meters lack injection in at least one of the first nine months. One non-solar meter records injection. File categories are supplied annual metadata. No additional behavioural screening uses October–December. Keep all 24 cases available for review during exploratory analysis.
 
-For planning, reserve two additional development places per group, separate from the 20 federation and five unseen places. The smallest group has 292 unflagged meters. No assignment has been made.
+For planning, reserve two additional development places per group, separate from the 20 federation and five unseen places. The smallest group has 292 unflagged meters. The assignment was made afterwards, see below.
+
+## Decision · flagged meters are left out
+
+Proposed in the project plan and applied in the draw of 29 December 2026. The rule looks at January to September only, and no forecast error played a part in it. The 24 flagged meters stay in the raw data, but they cannot be drawn. The complete list with the reason per meter is [flagged_meters.csv](../data/flagged_meters.csv). It is the same list, with the same reasons, as `audit_1_4/eligibility.csv` from Step 1.4.
+
+| Group | Seven silent days or more | Injection does not fit the group | Left out |
+|---|---|---|---|
+| enkel_ZP | 0 | 2 | 2 |
+| geen_ZP | 3 | 0 | 3 |
+| WP_met_ZP | 0 | 3 | 3 |
+| WP_geen_ZP | 3 | 0 | 3 |
+| EV_met_ZP | 0 | 1 | 1 |
+| EV_geen_ZP | 3 | 0 | 3 |
+| WP_EV_met_ZP | 0 | 1 | 1 |
+| WP_EV_geen_ZP | 7 | 1 | 8 |
+| All | 16 | 8 | 24 |
+
+A silent week gives an input window without information. An injection pattern that does not fit the group would blur the comparison per household type. The price of this choice: the results hold for homes in normal use with a correct label. The study does not measure how the models behave in an empty home.
+
+From the other 2,376 meters, one draw with a fixed seed took 27 per group: 20 for the federation, five unseen households and two for development. The result is [households.csv](../data/households.csv). Two earlier ideas were dropped. No scaler is fitted per client, because each window is divided by the mean absolute load of its own seven input days. Step 1.5 on early usage profiles is skipped, because no part of the contract depends on it. All rules are in the [protocol](protocol.md).
