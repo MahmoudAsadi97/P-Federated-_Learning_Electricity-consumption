@@ -12,6 +12,7 @@ import pytest
 import leaky
 from netload import config
 from netload.leak_check import check, fingerprints, newest_run
+from netload.recorder import peak_memory_mb
 from netload.store import load_household
 from netload.windows import day_table
 from test_federated import run_server
@@ -34,12 +35,15 @@ def test_every_answer_is_recorded_and_clean(settings, tmp_path):
     assert list(numbers.values()) == [1 + 4 + 3 + 1] * 8     # who are you, 4 validations, 3 trainings, the final scores
 
 
-def test_a_container_keeps_a_log_and_its_own_forecast(settings, tmp_path):
+def test_a_container_keeps_a_log_and_its_own_forecast(settings, tmp_path, monkeypatch):
     run_demo(settings, tmp_path)
     log, kept = pd.read_csv(tmp_path / "895/log.csv"), np.load(tmp_path / "895/forecast.npz")
     assert len(log) == 9 and log.seconds.between(0, 600).all()
     own_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024           # plus the two processes above it
     assert log["memory-mb"].between(0.5 * own_mb, own_mb + 10_000).all()
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "getpid", lambda: 1)           # the first process of a container has no parent
+        assert peak_memory_mb() > 0
 
     home = load_household(f"{settings['data-dir']}/processed/households/895.npz")
     days, table = day_table(home["day"], home["quarter"], home["net_kw"])

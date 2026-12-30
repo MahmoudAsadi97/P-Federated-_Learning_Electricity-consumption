@@ -31,11 +31,14 @@ def test_every_model_starts_at_the_smoothed_median_and_learns(name, settings, fi
 def test_an_untrained_model_scores_in_kw_exactly_like_the_smoothed_median(settings, files):
     home = load_household(files[0])
     table = naive_table(900, "any", *day_table(home["day"], home["quarter"], home["net_kw"]), "validation")
-    median, model = table[4], score_model(new_model(settings), load_samples(files[0], "validation"))
+    network, days_at_once = new_model(settings), []
+    network.register_forward_pre_hook(lambda _, inputs: days_at_once.append(len(inputs[0])))
+    median, model = table[4], score_model(network, load_samples(files[0], "validation"))
     assert median["forecast"] == "smoothed median"
     for metric in ("mae", "rmse", "mase", "r2", "peak_error"):
         assert model[metric] == pytest.approx(median[metric], rel=1e-4)
     assert 0 < model["forecast-seconds"] < 1
+    assert days_at_once == [37, 1]                       # all days for the scores, then one day alone for the seconds
 
 
 def test_same_seed_gives_the_same_shuffling():
