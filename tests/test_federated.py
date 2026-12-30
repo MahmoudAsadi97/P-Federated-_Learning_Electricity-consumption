@@ -204,3 +204,5 @@ def test_gossip_trains_every_household_on_its_own_model(settings):
         assert score_model(model, load_samples(file, "report"))["mae"] == pytest.approx(stored)
     rounds = pd.read_csv(folder / "rounds.csv")
     assert rounds["own-val-loss"][0] == pytest.approx(rounds["val-loss"][0])     # at the start all models are the same
+    best_own = json.loads((folder / "results.json").read_text())["best_own"]     # their own best round
+    assert best_own["own-val-loss"] == pytest.approx(rounds["own-val-loss"].min())

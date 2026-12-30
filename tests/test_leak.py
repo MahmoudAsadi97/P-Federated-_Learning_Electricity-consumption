@@ -51,7 +51,7 @@ def test_a_container_keeps_a_log_and_its_own_forecast(settings, tmp_path):
 
 
 def test_the_smallest_copy_that_is_found_has_8_readings_with_4_different_values():
-    readings = np.array([1.0, 2, 3, 4, 4, 4, 4, 4, 9, 9])
+    readings = np.array([0.0, 2, 3, 4, 4, 4, 4, 4, 9, 9])
     assert fingerprints(0.3 * readings[:8]) & fingerprints(readings)
     assert not fingerprints(readings[:7]) and not fingerprints(readings[2:]) and not fingerprints(np.zeros(8))
 
@@ -69,8 +69,9 @@ def test_one_reading_in_the_place_of_a_number_is_found(settings, tmp_path):
 def test_the_program_fails_after_a_problem_and_without_messages(settings, tmp_path, monkeypatch, capsys):
     run_demo(settings, tmp_path / "out")
     messages = tmp_path / "out/895/messages"
-    (messages / "9").mkdir()                             # an older run without messages
-    os.utime(messages / "9", (0, 0))
+    for household in (tmp_path / "out").iterdir():       # an older run without messages
+        (household / "messages/9").mkdir()
+        os.utime(household / "messages/9", (0, 0))
     monkeypatch.setattr(config, "ROOT", tmp_path)
     monkeypatch.setattr(config, "PROCESSED", Path(settings["data-dir"]) / "processed")
     monkeypatch.delitem(sys.modules, "netload.leak_check")                       # `start` loads it again, as a program
