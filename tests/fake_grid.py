@@ -43,6 +43,7 @@ class FakeGrid:
             return Message(Error(code=0, reason=str(error)), reply_to=message)
 
     def send_and_receive(self, messages, timeout=None):
+        assert timeout == self.settings["round-timeout"]         # without it a silent client stops the run for ever
         replies = [self.answer(message) for message in messages
                    if not (self.partition[message.metadata.dst_node_id] == self.silent
                            and message.metadata.message_type == "train")]

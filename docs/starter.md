@@ -197,6 +197,7 @@ start")?
 - **The test period (15 November to 31 December) is closed.** `windows.py` refuses test days, and a run with
   `test-metrics: true` refuses to start, until `test-period-open = true` in `pyproject.toml`. An experiment file cannot
   open it. Change that line once, after the tag `config-v1`, and commit it.
+- An experiment file with an unknown setting or an unknown word, such as `method: centralized`, does not start.
 - An experiment stops at the first client that fails and leaves no `DONE`. Only a demo run goes on without it.
 - Same seed: same first weights, same households in every round, same order of the training days, same order of averaging.
 - The scale of a window comes from its 7 input days only; the MASE divisor from the 259 training days only.
@@ -216,7 +217,7 @@ Tested on Linux with 4 CPU cores and the real `raw.zip`, with versions 1.47.0 of
 
 - From an empty environment to the 216 household files: reading the raw file took 58 seconds; the two lists in `data/`
   came out unchanged. Experiment 1 in small (`--smoke`, 21 runs) took 95 seconds.
-- 121 tests (repeated on 30 December): 4 of them need Docker, 1 needs `raw.zip`. Mistakes that were planted on purpose
+- 135 tests (repeated on 30 December): 4 of them need Docker, 1 needs `raw.zip`. Mistakes that were planted on purpose
   make them fail (`evidence/sc1_planted_mistakes.md`).
 - Experiments 1 and 3 and the recipe as a rehearsal with 160, 40 and 16 households and 3 seeds, on training and validation
   days only (102 runs, about 3 hours). Experiment 2 only over 15 rounds per setting.

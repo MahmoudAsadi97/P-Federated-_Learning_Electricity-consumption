@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pytest
 import torch
 from flwr.app import ArrayRecord, ConfigRecord, Context, RecordDict
@@ -13,7 +14,7 @@ from netload import client_app, gossip, server_app, variants
 from netload.client_app import own_file
 from netload.store import household_files
 from netload.strategy import SeededFedAvg
-from netload.training import load_samples, new_model, shuffler, train
+from netload.training import load_samples, megabytes, new_model, score_model, shuffler, train
 
 
 def losses(folder):
@@ -42,7 +43,8 @@ def test_one_round_is_the_weighted_average_computed_by_hand(settings):
     settings = {**settings, "local-epochs": 2}           # not 1: the client has to use this setting
     strategy, grid = SeededFedAvg(settings), FakeGrid(settings, seed=1)
     messages = strategy.configure_train(1, ArrayRecord(new_model(settings).state_dict()), ConfigRecord(), grid)
-    averaged, metrics = strategy.aggregate_train(1, strategy.check(messages, grid.send_and_receive(messages)))
+    replies = grid.send_and_receive(messages, timeout=settings["round-timeout"])
+    averaged, metrics = strategy.aggregate_train(1, strategy.check(messages, replies))
 
     weights, days, train_losses = [], [], []
     for file in household_files("federation", settings["data-dir"]):
@@ -74,6 +76,23 @@ def test_plain_fedavg_gives_the_same_losses_as_the_flower_app(settings):
     settings = {**settings, "clients": 1}                # one household: here plain FedAvg needs no weights
     flower, plain = run_server(settings, seed=1), run_plain(settings, "fedavg-plain")
     assert len(plain) == 3 and plain[0] != plain[2] and np.allclose(plain, flower, rtol=1e-6)
+
+
+@pytest.mark.parametrize("method, models", [("fedavg", 16), ("fedavg-plain", 16), ("gossip", 8)])
+def test_the_megabytes_and_the_seconds_of_a_round(method, models, settings):
+    """8 households: with a server every model goes out and comes back; in gossip every node sends its model once."""
+    folder = Path(settings["results-dir"])
+    if method == "fedavg":
+        run_server(settings, seed=1)
+    else:
+        run_plain(settings, method)
+        folder = folder.with_name(method)
+    rounds, one_model = pd.read_csv(folder / "rounds.csv"), megabytes(new_model(settings).state_dict())
+    assert rounds.megabytes.tolist() == pytest.approx([0, models * one_model, models * one_model])
+    assert rounds.seconds.between(0, 600).all()
+    if method == "fedavg":
+        assert rounds["evaluation-megabytes"].tolist() == pytest.approx([8 * one_model] * 3)           # counted apart
+        assert rounds["train-seconds"][1:].between(0, 600).all()
 
 
 def test_the_best_round_is_kept_and_not_the_last_one(settings):
@@ -167,12 +186,21 @@ def test_the_recipe_is_scored_on_all_37_validation_days(settings, monkeypatch):
 
 
 def test_gossip_trains_every_household_on_its_own_model(settings):
-    settings, weights = {**settings, "num-server-rounds": 1}, []
+    settings, folder = {**settings, "num-server-rounds": 1}, Path(settings["results-dir"]).with_name("gossip")
+    files, trained = household_files("federation", settings["data-dir"]), []
     run_plain(settings, "gossip")
-    for file in household_files("federation", settings["data-dir"]):
+    for file in files:
         data, model = load_samples(file, "train"), new_model(settings)
         train(model, data, settings, shuffler(settings["seed"], 1, data["meter"]))
-        weights.append(model.output.weight.detach())
-    stored = torch.load(Path(settings["results-dir"]).with_name("gossip") / "model.pt")["output.weight"]
-    by_hand = torch.stack(weights).mean(dim=0)           # averaging in pairs does not change the mean of all models
+        trained.append(model.state_dict())
+    stored = torch.load(folder / "model.pt")["output.weight"]
+    by_hand = gossip.average(trained)["output.weight"]   # averaging in pairs does not change the mean of all models
     assert torch.allclose(stored, by_hand, atol=1e-7) and by_hand.abs().max() > 1e-4
+
+    # The second table of gossip: every node scores the model that it has after the meeting with its peer
+    own_models = gossip.merge_pairs(trained, gossip.draw_pairs(8, settings["seed"], 1))
+    for file, weights, stored in zip(files, own_models, pd.read_csv(folder / "households_own_model.csv").mae):
+        model.load_state_dict(weights)
+        assert score_model(model, load_samples(file, "report"))["mae"] == pytest.approx(stored)
+    rounds = pd.read_csv(folder / "rounds.csv")
+    assert rounds["own-val-loss"][0] == pytest.approx(rounds["val-loss"][0])     # at the start all models are the same

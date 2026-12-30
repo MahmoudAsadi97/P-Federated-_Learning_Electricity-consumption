@@ -1,5 +1,6 @@
 """Experiment files and the rule 'finished only with a marker'."""
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -22,6 +23,11 @@ def test_a_rehearsal_is_the_same_experiment_with_the_test_period_closed(monkeypa
     differs = {key for run in final for key in final[run] if final[run][key] != rehearsal[run][key]}
     assert list(final) == list(rehearsal) and differs == {"test-metrics", "results-dir", "shared-model"}
     assert all("/results/rehearsal/exp1/" in settings["results-dir"] for settings in rehearsal.values())
+    assert final["finetune_all_s2"]["shared-model"] == final["fedavg_s2"]["results-dir"] + "/model.pt"
+    assert not final["fedavg_s2"]["shared-model"]                                # FedAvg starts from new weights
+    defaults["test-period-open"] = False
+    with pytest.raises(PermissionError):
+        runner.read_runs(path)                           # it asks for test metrics: refused before the first run
 
 
 def test_flower_always_gets_the_number_of_clients():
@@ -31,6 +37,14 @@ def test_flower_always_gets_the_number_of_clients():
     assert "learning-rate=0.5" in command[-1] and 'optimizer="sgd"' in command[-1]
 
 
+@pytest.mark.parametrize("module, methods", [("gossip", ["gossip", "hybrid", "fedavg-plain"]),
+                                             ("variants", ["local", "centralised", "finetune", "newcomer"])])
+def test_every_other_method_starts_its_own_module(module, methods, settings):
+    for method in methods:
+        command = runner.command({**settings, "method": method})
+        assert command[1:] == ["-m", f"netload.{module}", settings["results-dir"]]
+
+
 @pytest.mark.parametrize("processors, gigabytes, expected", [(4, 16, 4), (16, 8, 7), (8, 4, 1), (4, 2, 1)])
 def test_the_client_processes_fit_in_the_memory(processors, gigabytes, expected, monkeypatch):
     monkeypatch.setattr(runner.os, "cpu_count", lambda: processors)
@@ -38,8 +52,9 @@ def test_the_client_processes_fit_in_the_memory(processors, gigabytes, expected,
     assert runner.processes() == expected
 
 
-@pytest.mark.parametrize("line", ["learning_rate: 0.1", "learning-rate: 1e-3"])
-def test_a_wrong_name_or_a_number_read_as_text_is_refused(line, tmp_path):
+@pytest.mark.parametrize("line", ["learning_rate: 0.1", "learning-rate: 1e-3", "method: centralized", "model: MLP",
+                                  "role: development households", "optimizer: Adam", "finetune-layers: last"])
+def test_a_typing_mistake_in_an_experiment_file_is_refused(line, tmp_path):
     (tmp_path / "typo.yaml").write_text(f"seeds: [1]\nruns:\n  a: {{{line}}}\n")
     with pytest.raises(ValueError, match="check"):
         runner.read_runs(tmp_path / "typo.yaml")
@@ -61,14 +76,19 @@ def test_a_second_clone_runs_its_own_code(settings, monkeypatch):
     assert "code" in json.loads((folder / "settings.json").read_text())
 
 
-def test_the_runner_also_works_without_git(monkeypatch):
+def test_a_run_knows_its_commit_and_also_works_without_git(monkeypatch, tmp_path):
+    git = subprocess.run(["git", "describe", "--always", "--dirty"], cwd=ROOT, capture_output=True, text=True)
+    monkeypatch.chdir(tmp_path)                          # also when it is started in another folder
+    assert runner.code_version() == (git.stdout.strip() or "unknown")
     monkeypatch.setenv("PATH", "")                       # as in the containers of the demo
     assert runner.code_version() == "unknown"
 
 
 def test_a_run_without_a_marker_is_not_finished(settings, monkeypatch):
-    monkeypatch.setattr(runner, "command", lambda _: [sys.executable, "-c", "print('ends normally')"])
+    monkeypatch.setattr(runner, "command", lambda _: [sys.executable, "-c", "import sys; sys.stderr.write('a reason')"])
     assert not runner.run(settings) and runner.state(settings) == "missing"
+    folder = Path(settings["results-dir"])
+    assert (folder / "log.txt").read_text() == "a reason" and (folder / "FAILED").exists()
 
 
 def test_a_failed_flower_run_says_what_to_try(monkeypatch, capsys):
@@ -79,6 +99,36 @@ def test_a_failed_flower_run_says_what_to_try(monkeypatch, capsys):
         with pytest.raises(SystemExit) as stop:
             runner.main()
         assert stop.value.code == 1 and ("pkill -f flower-superlink" in capsys.readouterr().out) == hint
+
+
+def test_the_options_and_the_line_of_a_finished_run(monkeypatch, capsys, tmp_path):
+    (tmp_path / "small.yaml").write_text("seeds: [1]\nruns:\n  a: {method: local}\n")
+    monkeypatch.setattr(runner, "ROOT", tmp_path)        # the folder results/ goes there too
+    monkeypatch.setattr(runner, "modules", lambda: {"gossip.py": "new"})
+    folder, summary = tmp_path / "results/rehearsal/small/a_s1", {}
+
+    def finished_run(settings):
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "settings.json").write_text(json.dumps({**settings, "modules": {"gossip.py": "old"}}))
+        (folder / "results.json").write_text(json.dumps(summary))
+        return True
+
+    def start(*options):
+        monkeypatch.setattr(sys, "argv", ["runner", str(tmp_path / "small.yaml"), *options])
+        with pytest.raises(SystemExit) as stop:
+            runner.main()
+        return stop.value.code, capsys.readouterr().out
+
+    monkeypatch.setattr(runner, "run", finished_run)
+    assert start("--list") == (1, f"a_s1: missing {tmp_path / 'results/small/a_s1'}\n")
+    assert start("--rehearsal", "--list") == (1, f"a_s1: missing {folder}\n")
+    assert not folder.exists()                           # --list starts nothing
+    summary |= {"split": "report", "means": {"mae": 0.5}, "best": {"round": 4}}
+    code, text = start("--rehearsal")
+    assert code == 0 and text.startswith("a_s1: finished, mean MAE 0.5000 kW, best round 4 of 300, 0 s\n")
+    assert "Changed after these runs: gossip.py." in text
+    summary |= {"split": "test"}
+    assert start("--rehearsal")[1].startswith("a_s1: finished, best round 4 of 300, 0 s\n")       # no test score
 
 
 def test_a_finished_run_with_other_settings_is_not_accepted(settings):
@@ -95,7 +145,7 @@ def test_a_run_made_from_an_older_shared_model_is_not_accepted(settings, monkeyp
     model.write_bytes(b"first version")
     settings["shared-model"] = str(model)
     monkeypatch.setattr(runner, "command", lambda _: [sys.executable, "-c", f"open(r'{folder / 'DONE'}', 'w')"])
-    assert runner.run(settings) and runner.state(settings) == "finished"
+    assert runner.run(settings) and runner.state(settings) == "finished" and not (folder / "FAILED").exists()
     model.write_bytes(b"the shared run was repeated")
     assert "SHARED MODEL" in runner.state(settings)
 

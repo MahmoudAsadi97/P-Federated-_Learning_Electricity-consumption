@@ -25,6 +25,13 @@ CHANGES = {               # what the options change; their results go to results
     "smoke": {"clients": 8, "num-server-rounds": 3, "max-epochs": 3, "average-every": 2, "test-metrics": False},
     "rehearsal": {"test-metrics": False},
 }
+CHOICES = {               # the words that these settings accept: a typing mistake must not train something else
+    "method": ("fedavg", "fedavg-plain", "gossip", "hybrid", "local", "centralised", "finetune", "newcomer"),
+    "model": ("linear", "mlp", "cnn", "gru"),
+    "role": ("federation", "new", "development"),
+    "optimizer": ("sgd", "adam"),
+    "finetune-layers": ("all", "output"),
+}
 
 
 def read_runs(path, option=""):
@@ -46,6 +53,9 @@ def read_runs(path, option=""):
                     raise ValueError(f"{name}: check '{key}: {value}', is it a number? (write 0.001, not 1e-3)")
             settings = {**defaults, **changes, "seed": seed, "data-dir": str(DATA),
                         "results-dir": str(folder / f"{name}_s{seed}")}
+            for key, words in CHOICES.items():
+                if settings[key] not in words:
+                    raise ValueError(f"{name}: check '{key}: {settings[key]}', it must be one of {', '.join(words)}")
             if settings["shared-model"]:                 # the name of a run becomes the path of its model
                 settings["shared-model"] = str(folder / f"{settings['shared-model']}_s{seed}" / "model.pt")
             choose_and_score(settings)                   # stops here if test metrics are asked too early
