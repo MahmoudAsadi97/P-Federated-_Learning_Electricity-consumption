@@ -3,6 +3,7 @@ import numpy as np
 import pytest
 
 from netload import evaluate
+from netload.windows import make_windows
 
 ACTUAL = np.array([[1.0, 2.0, 3.0, 6.0], [0.0, 0.0, 4.0, 0.0]])
 FORECAST = np.array([[1.0, 1.0, 3.0, 3.0], [0.0, 2.0, 2.0, 0.0]])
@@ -65,6 +66,8 @@ def test_the_test_period_is_closed():
     days = np.arange("2024-01-01", "2025-01-01", dtype="datetime64[D]")          # invented: no real score can leak
     with pytest.raises(PermissionError):
         evaluate.naive_table(1, "geen_ZP", days, np.ones((366, 96)), split="test")
+    with pytest.raises(PermissionError):
+        make_windows(days, np.ones((366, 96)), "test")
 
 
 def test_peak_error_compares_the_two_highest_values_of_a_day():
@@ -74,6 +77,6 @@ def test_peak_error_compares_the_two_highest_values_of_a_day():
 
 
 def test_no_metric_is_rounded():
-    small = evaluate.score(ACTUAL / 3000, FORECAST / 3000, divisor=0.5 / 3000)     # the example at the top, but small
-    assert small == pytest.approx({"mae": 1 / 3000, "rmse": 1.5 / 3000, "mase": 2, "r2": 1 - 18 / 34,
+    small = evaluate.score(ACTUAL / 3000, FORECAST / 3000, divisor=0.3 / 3000)     # the example at the top, but small
+    assert small == pytest.approx({"mae": 1 / 3000, "rmse": 1.5 / 3000, "mase": 1 / 0.3, "r2": 1 - 18 / 34,
                                    "peak_error": 2.5 / 3000})

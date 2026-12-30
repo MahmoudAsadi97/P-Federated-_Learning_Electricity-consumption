@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import torch
 from flwr.app import ArrayRecord, ConfigRecord, Context, RecordDict
 
 from fake_grid import FakeGrid
@@ -38,6 +39,7 @@ def run_plain(settings, method):
 
 
 def test_one_round_is_the_weighted_average_computed_by_hand(settings):
+    settings = {**settings, "local-epochs": 2}           # not 1: the client has to use this setting
     strategy, grid = SeededFedAvg(settings), FakeGrid(settings, seed=1)
     messages = strategy.configure_train(1, ArrayRecord(new_model(settings).state_dict()), ConfigRecord(), grid)
     averaged, metrics = strategy.aggregate_train(1, strategy.check(messages, grid.send_and_receive(messages)))
@@ -45,7 +47,7 @@ def test_one_round_is_the_weighted_average_computed_by_hand(settings):
     weights, days, train_losses = [], [], []
     for file in household_files("federation", settings["data-dir"]):
         data, model = load_samples(file, "train"), new_model(settings)
-        train_losses.append(train(model, data, settings, shuffler(settings["seed"], 1, data["meter"])))
+        train_losses.append(train(model, data, settings, shuffler(settings["seed"], 1, data["meter"]), epochs=2))
         weights.append(model.output.weight.detach().numpy())
         days.append(len(data["targets"]))
     assert len(set(days)) == 8                                       # every household counts differently
@@ -81,6 +83,7 @@ def test_the_best_round_is_kept_and_not_the_last_one(settings):
         assert rounds[0] < rounds[1]
     for results in (folder, folder.with_name("gossip")):
         assert json.loads((results / "results.json").read_text())["best"]["round"] == 0
+        assert not torch.load(results / "model.pt")["output.weight"].any()          # all 0: the model of round 0
         assert (results / "DONE").exists()
 
 
@@ -147,3 +150,28 @@ def test_a_run_loads_the_scored_days_once_and_last(method, settings, monkeypatch
         (gossip if method == "gossip" else variants).main(folder)
     assert used.count("train") >= 8 and used.count("choose") >= 8              # 8 households
     assert used.count("report") == 8 and used[-1] == "report"                  # each one is scored once, at the end
+    for name in ("rounds.csv", "model.pt"):                                    # local-only has a model per household
+        assert (Path(settings["results-dir"]) / name).exists() == (method != "local")
+
+
+def test_the_recipe_is_scored_on_all_37_validation_days(settings, monkeypatch):
+    monkeypatch.setattr(variants, "shared_model", new_model)         # no stored model is needed here
+    folder = Path(settings["results-dir"])
+    folder.mkdir()
+    (folder / "settings.json").write_text(json.dumps({**settings, "method": "newcomer", "weeks": 3}))
+    variants.main(folder)
+    with open(folder / "households.csv", newline="") as file:
+        rows = {(row["split"], row["num-examples"], row["samples"]) for row in csv.DictReader(file)}
+    assert rows == {("validation", "37", "14")}          # 14 training days: the last 3 weeks before 1 October
+
+
+def test_gossip_trains_every_household_on_its_own_model(settings):
+    settings, weights = {**settings, "num-server-rounds": 1}, []
+    run_plain(settings, "gossip")
+    for file in household_files("federation", settings["data-dir"]):
+        data, model = load_samples(file, "train"), new_model(settings)
+        train(model, data, settings, shuffler(settings["seed"], 1, data["meter"]))
+        weights.append(model.output.weight.detach())
+    stored = torch.load(Path(settings["results-dir"]).with_name("gossip") / "model.pt")["output.weight"]
+    by_hand = torch.stack(weights).mean(dim=0)           # averaging in pairs does not change the mean of all models
+    assert torch.allclose(stored, by_hand, atol=1e-7) and by_hand.abs().max() > 1e-4

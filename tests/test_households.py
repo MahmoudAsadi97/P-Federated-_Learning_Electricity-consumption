@@ -12,7 +12,7 @@ import pytest
 
 from brussels import AUTUMN, SPRING, count_labels, readings_per_day
 from netload.config import RAW_ZIP
-from netload.ingest import net_load_kw
+from netload.ingest import longest_run, net_load_kw
 from netload.store import household_files
 from netload.windows import day_table
 
@@ -26,6 +26,11 @@ def test_reference_calendar():
 def test_net_load_is_consumption_minus_injection_in_kw():
     quarter_hours = pd.DataFrame({"in_kwh": [1.0, 0.0], "out_kwh": [0.25, 0.5]})
     assert net_load_kw(quarter_hours).tolist() == [3.0, -2.0]
+
+
+def test_longest_run_by_hand():
+    silent_days = [False, False], [True, True, False, True], [False, True, True]
+    assert [longest_run(days) for days in silent_days] == [0, 2, 2]
 
 
 def test_every_household_has_35136_finite_values(homes):
