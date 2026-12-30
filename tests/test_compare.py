@@ -96,7 +96,7 @@ def test_groups_cover_the_8_types_and_the_3_attributes(label, types):
 
 
 def test_converged_at_90_percent_of_the_whole_improvement():
-    assert converged_round([10, 6, 2, 1.0, 0, 0.5]) == 3                    # 10 - 0.9 x 10 = 1: reached in round 3
+    assert converged_round([12, 8, 4, 3.0, 2, 2.5]) == 3                    # 12 - 0.9 x 10 = 3: reached in round 3
     assert converged_round([1, 2, 3]) == 0                                  # never better than the start in round 0
 
 
@@ -177,10 +177,10 @@ def test_the_cost_of_a_run_counts_until_it_has_converged(tmp_path, monkeypatch):
     folder.mkdir()
     (folder / "settings.json").write_text("{}")
     (folder / "results.json").write_text(json.dumps({"weights": 10, "seconds": 120, "best": {"round": 4}}))
-    pd.DataFrame({"val-loss": [10, 6, 2, 1, 0, 0.5], "megabytes": [0, 2, 2, 2, 2, 2],
+    pd.DataFrame({"val-loss": [12, 8, 4, 3, 2, 2.5], "megabytes": [0, 2, 2, 2, 2, 2],
                   "seconds": [90, 80, 5, 1, 3, 4]}).to_csv(folder / "rounds.csv")
     assert tables.training(tmp_path).loc["fedavg_s1"].to_dict() == {
-        "weights": 10, "minutes": 2, "lowest val-loss": 0, "best round": 4, "converged": 3, "last round": 5,
+        "weights": 10, "minutes": 2, "lowest val-loss": 2, "best round": 4, "converged": 3, "last round": 5,
         "megabytes": 6,                                  # rounds 0 to 3
         "seconds per round": 3.5}                        # the middle of rounds 2 to 5
 
