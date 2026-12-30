@@ -1,0 +1,34 @@
+# The recipe for Experiment 3: which layers to fine-tune, and how long, on the 16 development households.
+# Own data: the last 2, 4 or 8 weeks before 1 October; scored on 1 October - 14 November. 3 seeds, a few minutes.
+# A new household has 7 to 41 training days, so one epoch is only 1 or 2 steps: a higher learning rate does the same as
+# more epochs. In the trial of 29 December, 20 epochs or a rate of 0.003 for all layers made the forecasts worse.
+# Take the first row of the table "recipe" from scripts/tables.py: the lowest mean MAE over 2, 4 and 8 weeks. If the
+# recipe in experiments/exp3.yaml is less than 0.1% behind, it is a tie: then keep that one.
+seeds: [1, 2, 3]
+settings:
+  method: newcomer
+  role: development
+  clients: 16
+  shared-model: ../exp1/fedavg       # the FedAvg models of Experiment 1
+  optimizer: adam
+  learning-rate: 0.0003
+runs:
+  shared: {weeks: 1}                 # the shared model without fine-tuning, for comparison
+  all_epochs2_weeks2:     {finetune-layers: all, newcomer-epochs: 2, weeks: 2}
+  all_epochs2_weeks4:     {finetune-layers: all, newcomer-epochs: 2, weeks: 4}
+  all_epochs2_weeks8:     {finetune-layers: all, newcomer-epochs: 2, weeks: 8}
+  all_epochs5_weeks2:     {finetune-layers: all, newcomer-epochs: 5, weeks: 2}
+  all_epochs5_weeks4:     {finetune-layers: all, newcomer-epochs: 5, weeks: 4}
+  all_epochs5_weeks8:     {finetune-layers: all, newcomer-epochs: 5, weeks: 8}
+  all_epochs10_weeks2:    {finetune-layers: all, newcomer-epochs: 10, weeks: 2}
+  all_epochs10_weeks4:    {finetune-layers: all, newcomer-epochs: 10, weeks: 4}
+  all_epochs10_weeks8:    {finetune-layers: all, newcomer-epochs: 10, weeks: 8}
+  output_epochs2_weeks2:  {finetune-layers: output, newcomer-epochs: 2, weeks: 2}
+  output_epochs2_weeks4:  {finetune-layers: output, newcomer-epochs: 2, weeks: 4}
+  output_epochs2_weeks8:  {finetune-layers: output, newcomer-epochs: 2, weeks: 8}
+  output_epochs5_weeks2:  {finetune-layers: output, newcomer-epochs: 5, weeks: 2}
+  output_epochs5_weeks4:  {finetune-layers: output, newcomer-epochs: 5, weeks: 4}
+  output_epochs5_weeks8:  {finetune-layers: output, newcomer-epochs: 5, weeks: 8}
+  output_epochs10_weeks2: {finetune-layers: output, newcomer-epochs: 10, weeks: 2}
+  output_epochs10_weeks4: {finetune-layers: output, newcomer-epochs: 10, weeks: 4}
+  output_epochs10_weeks8: {finetune-layers: output, newcomer-epochs: 10, weeks: 8}

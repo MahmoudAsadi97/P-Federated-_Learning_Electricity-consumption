@@ -1,0 +1,105 @@
+# The demo: server, 5 clients, one run of experiments/demo.yaml, API (port 8080) and dashboard (port 8501).
+#   docker compose up --build
+name: netload
+
+x-flower: &flower
+  image: netload-flower
+  pull_policy: never                           # built on this PC, not downloaded
+  environment: {FLWR_TELEMETRY_ENABLED: "0", FLWR_DISABLE_UPDATE_CHECK: "1"}
+
+# A client sees two things of this PC: its own household file (read-only) and its own output folder.
+x-file: &file {type: bind, target: /data/household.npz, read_only: true, bind: {create_host_path: false}}
+x-client: &client
+  <<: *flower
+  command: >-
+    --insecure --superlink superlink:8000
+    --node-config "data-file='/data/household.npz' local-folder='/local'"
+  restart: unless-stopped                      # a client stops by itself when the server restarts
+  depends_on:
+    init: {condition: service_completed_successfully}
+
+services:
+  container-1:
+    <<: *client
+    volumes: [{<<: *file, source: ./data/processed/households/41.npz}, "./out/41:/local"]
+  container-2:
+    <<: *client
+    volumes: [{<<: *file, source: ./data/processed/households/318.npz}, "./out/318:/local"]
+  container-3:
+    <<: *client
+    volumes: [{<<: *file, source: ./data/processed/households/695.npz}, "./out/695:/local"]
+  container-4:
+    <<: *client
+    volumes: [{<<: *file, source: ./data/processed/households/982.npz}, "./out/982:/local"]
+  container-5:
+    <<: *client
+    volumes: [{<<: *file, source: ./data/processed/households/1324.npz}, "./out/1324:/local"]
+
+  # The server. Port 8000 has no password: open it only on your own network, and only for the demo.
+  superlink:
+    <<: *flower
+    build: .
+    entrypoint: ["flower-superlink"]
+    command: ["--insecure", "--host", "0.0.0.0", "--port", "8000", "--disable-runtime-dependency-installation"]
+    ports: ["8000:8000"]
+    volumes: ["./results:/demo/results"]
+    depends_on:
+      init: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('localhost', 8000), 2)"]
+      interval: 2s
+      retries: 30
+
+  # Starts one experiment file with the normal runner and stops. Another one:
+  #   docker compose run --rm run experiments/demo_pi.yaml
+  run:
+    <<: *flower
+    working_dir: /demo
+    entrypoint: ["python", "-m", "netload.runner"]
+    command: ["experiments/demo.yaml"]
+    volumes:
+      - ./.gitignore:/demo/.gitignore:ro       # keeps results/ out of the app that Flower sends to the clients
+      - ./pyproject.toml:/demo/pyproject.toml:ro
+      - ./LICENSE:/demo/LICENSE:ro
+      - ./netload:/demo/netload:ro
+      - ./experiments:/demo/experiments:ro
+      - ./results:/demo/results
+    configs: [{source: flower, target: /app/.flwr/config.toml}]
+    depends_on:
+      superlink: {condition: service_healthy}
+
+  api:
+    image: netload-web
+    pull_policy: never
+    build: {context: ., dockerfile: Dockerfile.web}
+    command: ["uvicorn", "api:app", "--host", "0.0.0.0", "--port", "8080"]
+    environment: {RESULTS_FOLDER: /results, HOUSEHOLD_LIST: /households.csv}
+    ports: ["127.0.0.1:8080:8080"]             # only for this PC
+    volumes: ["./results:/results:ro", "./data/households.csv:/households.csv:ro"]
+
+  dashboard:
+    image: netload-web
+    pull_policy: never
+    command: ["streamlit", "run", "dashboard.py", "--server.port", "8501", "--browser.gatherUsageStats", "false"]
+    environment: {API_URL: "http://api:8080", OWN_FOLDER: /own}
+    ports: ["127.0.0.1:8501:8501"]             # only for this PC: the page shows the readings of household 41
+    volumes: ["./out/41:/own:ro"]
+    depends_on: [api]
+
+  # Creates the output folders and lets the Flower user (id 49999) write in them, then stops.
+  init:
+    <<: *flower
+    user: root
+    entrypoint: ["bash", "-c"]
+    command: ["mkdir -p /out/{41,318,695,982,1324} && chmod a+rwx /results /out /out/*"]
+    volumes: ["./results:/results", "./out:/out"]
+
+# Flower's own settings: where the runner finds the server.
+configs:
+  flower:
+    content: |
+      [superlink]
+      default = "demo"
+      [superlink.demo]
+      address = "superlink:8000"
+      insecure = true

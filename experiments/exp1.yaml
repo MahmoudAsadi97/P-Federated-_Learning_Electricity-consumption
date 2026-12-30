@@ -1,0 +1,16 @@
+# Experiment 1: all variants on the same 160 households, 3 seeds (21 runs, about 2.5 hours on 4 cores).
+# The night before the tag config-v1: the same file with --rehearsal, which leaves the test period closed.
+# The naive forecasts need no training; scripts/tables.py adds them.
+seeds: [1, 2, 3]
+settings:                  # for every run of this file
+  test-metrics: true       # refused until test-period-open = true in pyproject.toml, after the tag config-v1
+runs:                      # fedavg, gossip and hybrid use the optimizer and learning rate of pyproject.toml
+  local:           {method: local, optimizer: adam, learning-rate: 0.0003}
+  centralised:     {method: centralised, optimizer: adam, learning-rate: 0.0003}
+  fedavg:          {method: fedavg}
+  finetune_all:
+    {method: finetune, finetune-layers: all, shared-model: fedavg, optimizer: adam, learning-rate: 0.0003}
+  finetune_output:
+    {method: finetune, finetune-layers: output, shared-model: fedavg, optimizer: adam, learning-rate: 0.001}
+  gossip:          {method: gossip}
+  hybrid:          {method: hybrid}

@@ -1,0 +1,72 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "netload"
+version = "0.1.0"
+description = "Personalised federated forecasting of next-day household net load"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+dependencies = [
+    "flwr[simulation]>=1.47.0,==1.47.0",   # Flower refuses "==1.47.0" alone
+    "torch==2.9.1",                         # 2.10.0 does not start on a Raspberry Pi 4 (emulated test)
+    "numpy>=2.0,<3",
+]
+
+[project.optional-dependencies]
+# not needed on a container or a Raspberry Pi
+pc = ["pandas==2.2.3", "scipy>=1.14", "matplotlib>=3.9", "tzdata", "pyyaml>=6", "pytest>=8"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["netload"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["web"]
+markers = ["docker: needs Docker and the exported household files (about 3 minutes)"]
+addopts = "-m 'not docker'"            # these tests only run with: pytest -m docker
+
+[tool.flwr.app]
+publisher = "student"
+fab-format-version = 1
+flwr-version-target = "1.47.0"
+
+[tool.flwr.app.components]
+serverapp = "netload.server_app:app"
+clientapp = "netload.client_app:app"
+
+# The default settings of EVERY run, with and without Flower. An experiment file changes single values.
+[tool.flwr.app.config]
+method = "fedavg"             # fedavg (Flower) | fedavg-plain, gossip, hybrid | local, centralised, finetune, newcomer
+seed = 1
+model = "mlp"                 # linear | mlp | cnn | gru
+role = "federation"           # households of this role in data/households.csv
+clients = 160                 # the server waits until this many clients are connected
+# training
+optimizer = "sgd"             # sgd (momentum 0.9) | adam
+learning-rate = 0.5           # for fedavg, gossip and hybrid; the other variants use adam, see exp1.yaml
+batch-size = 32
+local-epochs = 1
+# rounds (fedavg, gossip, hybrid)
+num-server-rounds = 300
+participation = 1.0           # share of the clients that train in a round
+average-every = 10            # hybrid: average over all nodes after every 10th round
+# early stopping (local, centralised, finetune)
+max-epochs = 100
+patience = 10                 # stop after this many epochs without a better validation loss
+finetune-layers = "all"       # all | output
+shared-model = ""             # finetune, newcomer, demo: the stored model to start from (in an experiment file: a run)
+# new households (newcomer): no early stopping, always the same number of epochs
+weeks = 8                     # weeks of own data, just before the scored period
+newcomer-epochs = 5
+# failures and waiting
+demo = false                  # false: stop at the first client error; true: go on with the clients that are left
+wait-seconds = 60             # give up if the clients are not connected by then
+round-timeout = 600           # seconds until a client that does not answer counts as failed
+# test period 15 Nov - 31 Dec: open it in one commit, only after the tag config-v1
+test-metrics = false          # a run asks for test metrics
+test-period-open = false      # the lock: while it is false, such a run refuses to start
+# folders, filled in by the runner
+data-dir = ""
+results-dir = ""

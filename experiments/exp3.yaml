@@ -1,0 +1,22 @@
+# Experiment 3: how many weeks of own data does a new household need? 40 new households, 3 seeds (24 runs, 3 minutes).
+# Own data: the last 1 to 8 weeks before 15 November. 1 week gives no training sample: that is the shared model itself.
+seeds: [1, 2, 3]
+settings:
+  method: newcomer
+  role: new
+  clients: 40
+  shared-model: ../exp1/fedavg       # the FedAvg model of Experiment 1 with the same seed
+  finetune-layers: all               # the recipe: choose it with experiments/recipe.yaml
+  optimizer: adam
+  learning-rate: 0.0003
+  newcomer-epochs: 5
+  test-metrics: true                 # see exp1.yaml
+runs:
+  weeks1: {weeks: 1}
+  weeks2: {weeks: 2}
+  weeks3: {weeks: 3}
+  weeks4: {weeks: 4}
+  weeks5: {weeks: 5}
+  weeks6: {weeks: 6}
+  weeks7: {weeks: 7}
+  weeks8: {weeks: 8}

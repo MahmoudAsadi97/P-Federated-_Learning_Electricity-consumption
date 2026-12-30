@@ -1,0 +1,132 @@
+"""FedAvg: averaging, order of the clients, failures, the closed test period and the two ways to find a file."""
+import csv
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+from flwr.app import ArrayRecord, ConfigRecord, Context, RecordDict
+
+from fake_grid import FakeGrid
+from netload import client_app, gossip, server_app
+from netload.client_app import own_file
+from netload.store import household_files
+from netload.strategy import SeededFedAvg
+from netload.training import load_samples, new_model, shuffler, train
+
+
+def losses(folder):
+    """Read the validation loss of every round."""
+    with open(Path(folder) / "rounds.csv", newline="") as file:
+        return [float(row["val-loss"]) for row in csv.DictReader(file)]
+
+
+def run_server(settings, **grid):
+    """Run the real server app with the real client app on the fake network."""
+    context = Context(run_id=1, node_id=1, node_config={}, state=RecordDict(), run_config=settings)
+    server_app.main(FakeGrid(settings, **grid), context)
+    return losses(settings["results-dir"])
+
+
+def run_plain(settings, method):
+    """Run gossip.py in the same way as the runner does."""
+    folder = Path(settings["results-dir"]).with_name(method)
+    folder.mkdir()
+    (folder / "settings.json").write_text(json.dumps({**settings, "method": method}))
+    gossip.main(folder)
+    return losses(folder)
+
+
+def test_one_round_is_the_weighted_average_computed_by_hand(settings):
+    strategy, grid = SeededFedAvg(settings), FakeGrid(settings, seed=1)
+    messages = strategy.configure_train(1, ArrayRecord(new_model(settings).state_dict()), ConfigRecord(), grid)
+    averaged, metrics = strategy.aggregate_train(1, strategy.check(messages, grid.send_and_receive(messages)))
+
+    weights, days, train_losses = [], [], []
+    for file in household_files("federation", settings["data-dir"]):
+        data, model = load_samples(file, "train"), new_model(settings)
+        train_losses.append(train(model, data, settings, shuffler(settings["seed"], 1, data["meter"])))
+        weights.append(model.output.weight.detach().numpy())
+        days.append(len(data["targets"]))
+    assert len(set(days)) == 8                                       # every household counts differently
+    by_hand = sum(w * n for w, n in zip(weights, days)) / sum(days)
+    result = averaged["output.weight"].numpy()
+    assert np.allclose(result, by_hand, atol=1e-7) and np.abs(by_hand).max() > 1e-4
+    assert not np.allclose(result, np.mean(weights, axis=0), atol=1e-7)       # an average without weights differs
+    assert metrics["train-loss"] == pytest.approx(np.average(train_losses, weights=days))
+
+
+def test_same_seed_gives_the_same_households_in_the_same_order(settings):
+    def drawn(seed, server_round, network):
+        strategy, grid = SeededFedAvg({**settings, "seed": seed, "participation": 0.5}), FakeGrid(settings, network)
+        messages = strategy.configure_train(server_round, ArrayRecord(), ConfigRecord(), grid)
+        return [strategy.household_of[message.metadata.dst_node_id] for message in messages]
+
+    assert len(set(drawn(1, 1, network=1))) == 4
+    assert drawn(1, 1, network=1) == drawn(1, 1, network=2)          # other node ids, same households
+    assert drawn(1, 1, network=1) != drawn(1, 2, network=1)
+    assert drawn(1, 1, network=1) != drawn(2, 1, network=1)
+
+
+def test_plain_fedavg_gives_the_same_losses_as_the_flower_app(settings):
+    settings = {**settings, "clients": 1}                # one household: here plain FedAvg needs no weights
+    flower, plain = run_server(settings, seed=1), run_plain(settings, "fedavg-plain")
+    assert len(plain) == 3 and plain[0] != plain[2] and np.allclose(plain, flower, rtol=1e-6)
+
+
+def test_the_best_round_is_kept_and_not_the_last_one(settings):
+    settings = {**settings, "learning-rate": 1000.0}     # far too large: every round makes it worse
+    folder = Path(settings["results-dir"])
+    for rounds in (run_server(settings, seed=1), run_plain(settings, "gossip")):
+        assert rounds[0] < rounds[1]
+    for results in (folder, folder.with_name("gossip")):
+        assert json.loads((results / "results.json").read_text())["best"]["round"] == 0
+        assert (results / "DONE").exists()
+
+
+def test_an_exploded_training_ends_early_and_the_best_round_before_it_counts(settings):
+    settings = {**settings, "learning-rate": 1e30, "num-server-rounds": 5}
+    folder = Path(settings["results-dir"])
+    for rounds, results in ((run_server(settings, seed=1), folder),
+                            (run_plain(settings, "gossip"), folder.with_name("gossip"))):
+        assert len(rounds) < 6 and not np.isfinite(rounds[-1])
+        summary = json.loads((results / "results.json").read_text())
+        assert summary["best"]["round"] == 0 and np.isfinite(summary["means"]["mae"])
+
+
+@pytest.mark.parametrize("failure", [{"broken": 3}, {"silent": 3}])          # an error message, or no answer at all
+def test_a_failed_client_stops_an_experiment_but_not_a_demo(settings, failure):
+    done = Path(settings["results-dir"]) / "DONE"
+    with pytest.raises(RuntimeError, match="1 of 8 clients failed"):
+        run_server(settings, seed=1, **failure)
+    assert not done.exists()
+    assert len(run_server({**settings, "demo": True}, seed=1, **failure)) == 3 and done.exists()
+
+
+def test_an_error_during_training_is_not_hidden(settings, monkeypatch):
+    monkeypatch.setattr(client_app, "train", lambda *_: 1 / 0)
+    with pytest.raises(RuntimeError, match="8 of 8 clients failed"):
+        run_server(settings, seed=1)
+
+
+def test_an_old_run_stops_when_a_newer_run_uses_its_folder(settings, monkeypatch):
+    """After Ctrl-C the FedAvg run goes on inside Flower; started again, two runs would write in one folder."""
+    folder = Path(settings["results-dir"])
+    monkeypatch.setattr(server_app, "wait_for_clients", lambda *_: (folder / "owner.txt").write_text("2"))
+    with pytest.raises(RuntimeError, match="a newer run"):
+        run_server(settings, seed=1)                                 # this run has number 1
+    assert not (folder / "rounds.csv").exists() and not (folder / "DONE").exists()
+
+
+def test_the_test_period_stays_closed(settings):
+    with pytest.raises(PermissionError):
+        run_server({**settings, "test-metrics": True}, seed=1)
+    assert not Path(settings["results-dir"]).exists()                # refused before the first round
+    with pytest.raises(PermissionError):
+        load_samples(household_files("federation", settings["data-dir"])[0], "test")
+
+
+def test_a_container_reads_only_the_file_named_in_its_node_config(settings, invented):
+    node, run = {"data-file": str(invented / "processed/households/895.npz")}, {**settings, "data-dir": ""}
+    context = Context(run_id=1, node_id=1, node_config=node, state=RecordDict(), run_config=run)
+    assert own_file(context) == node["data-file"] and load_samples(own_file(context), "train")["meter"] == 895

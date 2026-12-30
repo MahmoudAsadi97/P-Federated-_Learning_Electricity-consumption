@@ -1,0 +1,8 @@
+# Seconds per round of the three federated methods in the same loop (3 runs, 2 minutes). The FedAvg runs of Experiment 1
+# train on all processors, gossip and hybrid on one: their times cannot be compared. Here all three train on one.
+seeds: [1]
+settings: {num-server-rounds: 10}
+runs:
+  fedavg_plain: {method: fedavg-plain}
+  gossip:       {method: gossip}
+  hybrid:       {method: hybrid}

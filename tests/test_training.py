@@ -1,0 +1,96 @@
+"""Models, shuffling, early stopping and fine-tuning."""
+import numpy as np
+import pytest
+import torch
+
+from netload import variants
+from netload.evaluate import naive_forecasts, naive_table
+from netload.store import household_files, load_household
+from netload.training import (best_epoch, copy_weights, load_samples, mean_loss, new_model, score_model,
+                              shuffler, train, train_until_best)
+from netload.variants import last_weeks, newcomer_model, personal_model
+from netload.windows import day_table
+
+
+@pytest.fixture
+def files(settings):
+    return household_files("federation", settings["data-dir"])
+
+
+@pytest.mark.parametrize("name", ["linear", "mlp", "cnn", "gru"])
+def test_every_model_starts_at_the_smoothed_median_and_learns(name, settings, files):
+    settings = {**settings, "model": name}
+    model, data = new_model(settings), load_samples(files[0], "train")
+    median = naive_forecasts(data["inputs"][:, :672].numpy())["smoothed median"]
+    assert np.allclose(model(data["inputs"]).detach().numpy(), median, atol=1e-6)
+    before = mean_loss(model, data)
+    train(model, data, settings, shuffler(1, 1, 900), epochs=5)
+    assert mean_loss(model, data) < before
+
+
+def test_an_untrained_model_scores_in_kw_exactly_like_the_smoothed_median(settings, files):
+    home = load_household(files[0])
+    table = naive_table(900, "any", *day_table(home["day"], home["quarter"], home["net_kw"]), "validation")
+    median, model = table[4], score_model(new_model(settings), load_samples(files[0], "validation"))
+    assert median["forecast"] == "smoothed median"
+    for metric in ("mae", "rmse", "mase", "r2", "peak_error"):
+        assert model[metric] == pytest.approx(median[metric], rel=1e-4)
+
+
+def test_same_seed_gives_the_same_shuffling():
+    def order(*key):
+        return torch.randperm(259, generator=shuffler(*key)).tolist()
+
+    assert order(1, 5, 41) == order(1, 5, 41)
+    assert order(1, 5, 41) not in (order(2, 5, 41), order(1, 6, 41), order(1, 5, 59))     # seed, round, household
+
+
+def test_early_stopping_may_keep_the_model_it_started_from(settings, files):
+    model, data = new_model(settings), load_samples(files[0], "train")
+    start = copy_weights(model)
+    losses = train_until_best(model, data, data, {**settings, "learning-rate": 1000.0})       # far too large
+    assert losses[-1] > losses[0] and best_epoch(losses) == 0
+    assert all(torch.equal(start[name], values) for name, values in model.state_dict().items())
+
+
+def test_an_epoch_that_exploded_is_never_the_best_one():
+    assert best_epoch([0.5, float("nan"), 0.4, float("nan")]) == 2
+
+
+def test_fine_tuning_of_the_output_layer_leaves_the_body_alone(settings, files, tmp_path):
+    shared = new_model(settings)
+    torch.save(shared.state_dict(), tmp_path / "model.pt")
+    settings = {**settings, "method": "finetune", "shared-model": str(tmp_path / "model.pt")}
+    for layers in ("output", "all"):
+        tuned, losses = personal_model(files[0], {**settings, "finetune-layers": layers}, choose="choose")
+        assert best_epoch(losses) > 0 and not torch.equal(tuned.output.weight, shared.output.weight)
+        assert torch.equal(tuned.body[0].weight, shared.body[0].weight) == (layers == "output")
+
+
+def test_a_new_household_uses_only_its_last_weeks_before_the_scored_period(files):
+    def dates(weeks, before):
+        return last_weeks(files[0], weeks, before)["dates"]
+
+    assert [len(dates(weeks, "2024-11-15")) for weeks in range(1, 9)] == [0, 7, 11, 13, 20, 27, 34, 41]
+    assert [len(dates(weeks, "2024-10-01")) for weeks in (1, 2, 8)] == [0, 7, 49]
+    assert dates(8, "2024-11-15").min() == np.datetime64("2024-09-27")         # its first input day is 20 September
+    assert dates(8, "2024-10-01").max() == np.datetime64("2024-09-30")
+    first = last_weeks(files[0], 2, "2024-10-01")
+    assert torch.equal(first["targets"], load_samples(files[0], "train")["targets"][-7:])
+
+
+def test_a_new_household_trains_a_fixed_number_of_epochs_or_keeps_the_shared_model(settings, files, tmp_path):
+    shared = new_model(settings)
+    torch.save(shared.state_dict(), tmp_path / "model.pt")
+    settings = {**settings, "method": "newcomer", "shared-model": str(tmp_path / "model.pt"), "newcomer-epochs": 2}
+    same, samples = newcomer_model(files[0], {**settings, "weeks": 1}, before="2024-10-01")
+    assert samples == 0 and torch.equal(same.output.weight, shared.output.weight)
+    tuned, samples = newcomer_model(files[0], {**settings, "weeks": 3}, before="2024-10-01")
+    assert samples == 14 and not torch.equal(tuned.output.weight, shared.output.weight)
+
+
+def test_the_centralised_model_stops_on_the_days_that_choose(settings, files, tmp_path, monkeypatch):
+    used, pooled = [], variants.pooled
+    monkeypatch.setattr(variants, "pooled", lambda files, split: used.append(split) or pooled(files, split))
+    variants.centralised_model(files, settings, tmp_path, "choose")
+    assert used == ["train", "choose"]

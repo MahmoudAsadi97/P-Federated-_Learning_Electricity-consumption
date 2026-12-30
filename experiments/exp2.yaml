@@ -1,0 +1,12 @@
+# Experiment 2: how local epochs and participation change FedAvg, 3 seeds (15 runs, about 3 hours on 4 cores).
+# The reference (1 local epoch, all clients) is the run "fedavg" of Experiment 1.
+seeds: [1, 2, 3]
+settings:
+  method: fedavg
+  test-metrics: true       # see exp1.yaml
+runs:
+  epochs2: {local-epochs: 2}
+  epochs5: {local-epochs: 5}
+  part0.1: {participation: 0.1}
+  part0.25: {participation: 0.25}
+  part0.5: {participation: 0.5}

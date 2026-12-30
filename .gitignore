@@ -229,3 +229,9 @@ data/processed/
 audit_1_3/
 .venv/
 audit_1_4/
+
+# Starter: household files, results and the output of the containers.
+# Flower reads this file too: what is listed here is not sent to the clients.
+*.npz
+results/
+out/

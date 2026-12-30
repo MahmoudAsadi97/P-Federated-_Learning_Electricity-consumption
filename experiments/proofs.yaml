@@ -1,0 +1,9 @@
+# Two proofs with 8 households and 3 rounds (3 runs, less than 1 minute): the same seed gives the same losses twice,
+# and FedAvg in plain PyTorch gives the same losses as FedAvg in Flower. Compare the column val-loss of the three
+# files results/proofs/*/rounds.csv.
+seeds: [1]
+settings: {clients: 8, num-server-rounds: 3}
+runs:
+  flower_first: {method: fedavg}
+  flower_again: {method: fedavg}
+  plain:        {method: fedavg-plain}

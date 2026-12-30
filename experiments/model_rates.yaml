@@ -1,0 +1,23 @@
+# Before the model study: the best learning rate of each candidate, trained on the pooled data of the 16 development
+# households (15 runs, one seed, 5 minutes). With one rate for all, the study would compare rates and not models.
+# Compare the column "mae" in the first table of scripts/tables.py (23 October - 14 November). A difference below 0.1%
+# is a tie: then keep the rate in experiments/model_study.yaml. Change it only for a clear winner; if that is the
+# highest or the lowest rate of its row, try one beyond it.
+seeds: [1]
+settings: {role: development, clients: 16, method: centralised, optimizer: adam}
+runs:
+  linear_lr0.000003: {model: linear, learning-rate: 0.000003}
+  linear_lr0.00001:  {model: linear, learning-rate: 0.00001}
+  linear_lr0.00003:  {model: linear, learning-rate: 0.00003}
+  linear_lr0.0001:   {model: linear, learning-rate: 0.0001}
+  mlp_lr0.00003: {model: mlp, learning-rate: 0.00003}
+  mlp_lr0.0001:  {model: mlp, learning-rate: 0.0001}
+  mlp_lr0.0003:  {model: mlp, learning-rate: 0.0003}
+  mlp_lr0.001:   {model: mlp, learning-rate: 0.001}
+  cnn_lr0.00003: {model: cnn, learning-rate: 0.00003}
+  cnn_lr0.0001:  {model: cnn, learning-rate: 0.0001}
+  cnn_lr0.0003:  {model: cnn, learning-rate: 0.0003}
+  cnn_lr0.001:   {model: cnn, learning-rate: 0.001}
+  gru_lr0.0001:  {model: gru, learning-rate: 0.0001}
+  gru_lr0.0003:  {model: gru, learning-rate: 0.0003}
+  gru_lr0.001:   {model: gru, learning-rate: 0.001}

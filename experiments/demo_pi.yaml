@@ -1,0 +1,10 @@
+# Success criterion 8: 5 containers and 2 Raspberry Pis, 5 rounds of one full local epoch.
+#   docker compose run --rm run experiments/demo_pi.yaml
+seeds: [1]
+settings:
+  demo: true
+  clients: 7               # 6 with one Raspberry Pi
+  num-server-rounds: 5
+  round-timeout: 80        # once for training and once for scoring: a round stays under 3 minutes
+runs:
+  containers_and_pis: {}
