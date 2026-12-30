@@ -34,9 +34,9 @@ The mistakes in the three rounds were chosen. A small program also made every si
 
 This found real gaps. In a first run over eight of the files, the tests noticed only 395 of 502 mistakes. One mistake that no test noticed was serious: with it, a new household of Experiment 3 trains on the days that give its score. The run also showed a weak point in the runner itself: it accepted an unknown word in an experiment file, such as `method: centralized`, and then trained something else. Now the runner refuses such a file, and tests were added or made stricter.
 
-**At the end, 962 of the 1,071 are noticed.** The other 109 were read one by one, and they change no result. They write the same result in another way, or change only the order, an extra column, a printed line, the start line of a script, time or memory, or the numbers of the small trial (`--smoke`). Or they move a limit by almost nothing, need a case that is not in the data, stop with an error if a folder is missing, leave out a second check of the same thing, or give another valid model.
+**At the end, 965 of the 1,071 are noticed.** The other 106 were read one by one, and they change no result. They write the same result in another way, or change only the order, an extra column, a printed line, the start line of a script, time or memory, or the numbers of the small trial (`--smoke`). Or they move a limit by almost nothing, need a case that is not in the data, stop with an error if a folder is missing, leave out a second check of the same thing, or give another valid model.
 
-The program that made these mistakes is not in this repository.
+[simple_mistakes.csv](simple_mistakes.csv) lists all 1,071, with the first test that noticed each one, or the reason why it changes nothing. The program that made them is not in this repository.
 
 ### First round
 
