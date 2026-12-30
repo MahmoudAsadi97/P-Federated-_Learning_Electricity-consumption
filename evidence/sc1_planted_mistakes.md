@@ -16,13 +16,27 @@
 
 A green test only counts if it turns red when the code is wrong. So on 30 December 2026 an AI assistant planted mistakes in the code, one at a time, each in a fresh copy of the repository with the real data.
 
-**First round: 20 mistakes in the pipeline.** All 20 were noticed: 18 by at least one test, 2 because the pipeline itself refused to go on.
+| Round | Mistakes | Noticed at first | Noticed now |
+|---|---|---|---|
+| 1. In the pipeline | 20 | 20 | 20 |
+| 2. Also in the measures, the training, the federated methods and the tables. Chosen by separate agents of the same assistant | 57 | 34 | 57 |
+| 3. In the training, the comparison and the tables. Chosen by one more agent, to find what the tests still missed | 15 | 1 | 15 |
 
-**Second round: 57 other mistakes, chosen by separate agents of the same assistant.** They also touch the measures, the training, the federated methods and the tables. **Only 34 of the 57 were noticed.** Of the 23 that no test noticed, 19 change a result. For all 23 a test was added.
+Rounds 2 and 3 showed that the tests had gaps. Most of the 37 mistakes that no test noticed change a score or a table. For every one of them a test was added or made stricter.
 
-**After that, all 77 were planted again**, in copies of commit `80052b9`, and all 77 were noticed. The two tables show this last run. “Noticed by” names the tests of the two files of criterion 1, `test_households.py` and `test_windows.py`. The other test files ran only when these two noticed nothing. So more tests can fail than the table names.
+“Noticed now” is the last run: all 92 were planted again, in copies of commit `2e2c020`. First the two files of criterion 1 ran, `test_households.py` and `test_windows.py`. The other test files ran only when these two noticed nothing. The tables below name the tests that failed, at most three per row. When you run all tests, more of them can fail.
 
 To repeat one: change the line, run the steps in the fourth column (`ingest` stands for `python -m netload.ingest`, and so on), run `pytest`, and undo the change with `git restore .` (commit your own work first). Afterwards run the same steps once more, so that the data files are correct again.
+
+### Every simple mistake, one by one
+
+The mistakes in the three rounds were chosen. A small program also made every simple mistake that it knows, one at a time: `+` became `-`, `<` became `<=`, 1 became 2, `True` became `False`, or a line or an argument was left out. That gave 1,071 mistakes in 21 files (the 20 modules in `netload/`, and `scripts/tables.py`).
+
+This found real gaps. In a first run over eight of the files, the tests noticed only 395 of 502 mistakes. One mistake that no test noticed was serious: with it, a new household of Experiment 3 trains on the days that give its score. The run also showed a weak point in the runner itself: it accepted an unknown word in an experiment file, such as `method: centralized`, and then trained something else. Now the runner refuses such a file, and tests were added or made stricter.
+
+**At the end, 962 of the 1,071 are noticed.** The other 109 were read one by one, and they change no result. They write the same result in another way, or change only the order, an extra column, a printed line, the start line of a script, time or memory, or the numbers of the small trial (`--smoke`). Or they move a limit by almost nothing, need a case that is not in the data, stop with an error if a folder is missing, leave out a second check of the same thing, or give another valid model.
+
+The program that made these mistakes is not in this repository.
 
 ### First round
 
@@ -51,7 +65,7 @@ To repeat one: change the line, run the steps in the fourth column (`ingest` sta
 
 ### Second round
 
-“New” in the last column means that no test noticed the mistake before, and the test was added for it.
+“New” in the last column means that no test noticed the mistake before. The named test was then added, or made stricter.
 
 | # | Planted mistake | Changed line | Steps to run again | Noticed by | |
 |---|---|---|---|---|---|
@@ -61,7 +75,7 @@ To repeat one: change the line, run the steps in the fourth column (`ingest` sta
 | 24 | Peak error: highest absolute value, so a peak of solar export counts too | `netload/evaluate.py` line 26: `float(np.abs(actual.max(axis=1) - forecast.max(axis=1)).mean())` becomes `float(np.abs(np.abs(actual).max(axis=1) - np.abs(forecast).max(axis=1)).mean())` | none | `test_peak_error_compares_the_two_highest_values_of_a_day` | New |
 | 25 | `household_files` forgets the role: every list starts with federation households | `netload/store.py` line 28: `for row in csv.DictReader(file) if row["role"] == role]` becomes `for row in csv.DictReader(file)]` | none | `test_household_files_gives_one_role_and_mixes_the_types` | New |
 | 26 | `household_files` does not mix the types: the first 80 are 4 types instead of 8 | `netload/store.py` line 32: `mixed += meters[place::per_type]` becomes `mixed += meters[place * len(GROUPS): (place + 1) * len(GROUPS)]` | none | `test_household_files_gives_one_role_and_mixes_the_types` | New |
-| 27 | Local/centralised: score on the days that chose the epoch | `netload/variants.py` line 89: `scores = score_model(model, load_samples(file, score, settings["test-period-open"]))` becomes `scores = score_model(model, load_samples(file, choose, settings["test-period-open"]))` | none | `test_a_run_loads_the_scored_days_once_and_last` | New |
+| 27 | Local/centralised: score on the days that chose the epoch | `netload/variants.py` line 89: `scores = score_model(model, load_samples(file, score, settings["test-period-open"]))` becomes `scores = score_model(model, load_samples(file, choose, settings["test-period-open"]))` | none | `test_a_run_loads_the_scored_days_once_and_last`, `test_the_recipe_is_scored_on_all_37_validation_days` | New |
 | 28 | Local: choose the epoch on the days that give the score | `netload/variants.py` line 87: `model, losses = personal_model(file, settings, choose)` becomes `model, losses = personal_model(file, settings, score)` | none | `test_a_run_loads_the_scored_days_once_and_last` | New |
 | 29 | Export writes the row number instead of the meter number into the file | `netload/export.py` line 22: `meter, group, day, quarter, net[row_of[meter]]` becomes `row_of[meter], group, day, quarter, net[row_of[meter]]` | `export` | `test_every_file_holds_the_meter_and_type_of_the_list` | New |
 | 30 | Export writes the wrong type into the file (types sorted, meters not) | `netload/export.py` line 21: `zip(households.meter, households.group)` becomes `zip(households.meter, sorted(households.group))` | `export` | `test_every_file_holds_the_meter_and_type_of_the_list` | New |
@@ -69,14 +83,14 @@ To repeat one: change the line, run the steps in the fourth column (`ingest` sta
 | 32 | Centralised: choose the epoch on the days that give the score | `netload/variants.py` line 80: `centralised_model(files, settings, folder, choose)` becomes `centralised_model(files, settings, folder, score)` | none | `test_a_run_loads_the_scored_days_once_and_last` | New |
 | 33 | Averages of a run: median instead of mean | `netload/results.py` line 42: `np.nanmean([row[metric] for row in rows])` becomes `np.nanmedian([row[metric] for row in rows])` | none | `test_the_average_of_a_run_is_the_mean_over_the_households` | New |
 | 34 | Average over the seeds: median instead of mean | `netload/compare.py` line 65: `aggfunc="mean"` becomes `aggfunc="median"` | none | `test_the_average_over_the_seeds_is_taken_per_household` | New |
-| 35 | Mean change %: mean of the percentages instead of percentage of the means | `netload/compare.py` line 79: `100 * (one.mean() / other.mean() - 1)` becomes `100 * (one / other - 1).mean()` | none | `test_better_equal_and_worse_by_hand` | New |
+| 35 | Mean change %: mean of the percentages instead of percentage of the means | `netload/compare.py` line 79: `100 * (one.mean() / other.mean() - 1)` becomes `100 * (one / other - 1).mean()` | none | `test_better_equal_and_worse_by_hand`, `test_the_tables_of_experiment_1_by_hand` | New |
 | 36 | Labels of electric vehicle and solar panels swapped in the tables per attribute | `netload/compare.py` line 101: `("heat pump", "electric vehicle", "solar panels")` becomes `("heat pump", "solar panels", "electric vehicle")` | none | `test_groups_cover_the_8_types_and_the_3_attributes` | New |
 | 37 | Best naive forecast by the median household instead of the mean | `netload/compare.py` line 70: `mae[AGREED].mean().idxmin()` becomes `mae[AGREED].median().idxmin()` | none | `test_the_best_naive_forecast_is_the_one_of_the_four_with_the_lowest_mean` | New |
 | 38 | Naive forecasts always scored on all 37 validation days, the models on 15 | `netload/compare.py` line 59: `days, table, split, default_settings()` becomes `days, table, "validation", default_settings()` | none | `test_the_naive_forecasts_are_scored_on_the_days_of_the_models` | New |
 | 39 | Gossip: score on the days that chose the round | `netload/gossip.py` line 95: `data = load_samples(file, score, settings["test-period-open"])` becomes `data = load_samples(file, choose, settings["test-period-open"])` | none | `test_a_run_loads_the_scored_days_once_and_last` | New |
 | 40 | FedAvg server: score on the days that chose the round | `netload/server_app.py` line 67: `best_arrays, ConfigRecord({"split": score}), grid)` becomes `best_arrays, ConfigRecord({"split": choose}), grid)` | none | `test_a_run_loads_the_scored_days_once_and_last` | New |
-| 41 | Table 'overall': the two sides of the comparison swapped | `scripts/tables.py` line 30: `compare(mae[name], mae[other]) for name in mae}).T` becomes `compare(mae[other], mae[name]) for name in mae}).T` | none | `test_the_tables_of_an_experiment_by_hand` | New |
-| 42 | Training on the squared error (MSE) instead of the absolute error (L1) | `netload/training.py` line 67: `loss = l1_loss(model(data["inputs"][batch]), data["targets"][batch])` becomes `loss = torch.nn.functional.mse_loss(model(data["inputs"][batch]), data["targets"][batch])` | none | `test_training_minimises_the_absolute_error` | New |
+| 41 | Table 'overall': the two sides of the comparison swapped | `scripts/tables.py` line 30: `compare(mae[name], mae[other]) for name in mae}).T` becomes `compare(mae[other], mae[name]) for name in mae}).T` | none | `test_the_tables_of_experiment_1_by_hand` | New |
+| 42 | Training on the squared error (MSE) instead of the absolute error (L1) | `netload/training.py` line 67: `loss = l1_loss(model(data["inputs"][batch]), data["targets"][batch])` becomes `loss = torch.nn.functional.mse_loss(model(data["inputs"][batch]), data["targets"][batch])` | none | `test_gossip_trains_every_household_on_its_own_model`, `test_training_minimises_the_absolute_error`, `test_three_steps_of_sgd_with_momentum_by_hand` | New |
 | 43 | MAE rounded to 3 decimals | `netload/evaluate.py` line 10: `float(np.abs(actual - forecast).mean())` becomes `round(float(np.abs(actual - forecast).mean()), 3)` | none | `test_no_metric_is_rounded` | New |
 | 44 | Scale: median instead of mean | `netload/windows.py` line 47: `np.abs(x).mean(axis=1, keepdims=True)` becomes `np.median(np.abs(x), axis=1, keepdims=True)` | none | `test_scale_comes_from_the_input_days_only` |  |
 | 45 | Scale: absolute value after the mean instead of before (lost sign) | `netload/windows.py` line 47: `np.abs(x).mean(axis=1, keepdims=True)` becomes `np.abs(x.mean(axis=1, keepdims=True))` | none | `test_scale_floor`, `test_scale_comes_from_the_input_days_only` |  |
@@ -112,3 +126,25 @@ To repeat one: change the line, run the steps in the fourth column (`ingest` sta
 | 75 | Screening includes 1 October: <= instead of < | `netload/ingest.py` line 44: `early = day < np.datetime64("2024-10-01")` becomes `early = day <= np.datetime64("2024-10-01")` | `ingest`, `households`, `export` | `test_lists_are_160_40_16_disjoint_and_unflagged`, `test_the_list_is_never_drawn_again` |  |
 | 76 | Gossip: choose the round on the days that give the score | `netload/gossip.py` line 61: `validation = [load_samples(file, choose) for file in files]` becomes `validation = [load_samples(file, score) for file in files]` | none | `test_plain_fedavg_gives_the_same_losses_as_the_flower_app`, `test_a_run_loads_the_scored_days_once_and_last` |  |
 | 77 | FedAvg server: choose the round on the days that give the score | `netload/server_app.py` line 48: `arrays, ConfigRecord({"split": choose}), grid)` becomes `arrays, ConfigRecord({"split": score}), grid)` | none | `test_plain_fedavg_gives_the_same_losses_as_the_flower_app`, `test_a_run_loads_the_scored_days_once_and_last` |  |
+
+### Third round
+
+“New” means the same as in the second round.
+
+| # | Planted mistake | Changed line | Steps to run again | Noticed by | |
+|---|---|---|---|---|---|
+| 78 | The stored shared model is never loaded: fine-tuning starts from a new model | `netload/training.py` line 38: `model.load_state_dict(torch.load(settings["shared-model"], weights_only=True))` becomes `torch.load(settings["shared-model"], weights_only=True)` | none | `test_fine_tuning_of_the_output_layer_leaves_the_body_alone`, `test_a_new_household_trains_a_fixed_number_of_epochs_or_keeps_the_shared_model` | New |
+| 79 | The best weights are kept as a reference and not as a copy, so later training changes them | `netload/training.py` line 96: `best = copy_weights(model)` becomes `best = model.state_dict()` | none | `test_early_stopping_keeps_the_weights_of_the_best_epoch` | New |
+| 80 | Divide the calendar columns by the scale of the household too | `netload/training.py` line 23: `np.hstack([data["x"] / data["scale"], data["calendar"]])` becomes `np.hstack([data["x"], data["calendar"]]) / data["scale"]` | none | `test_the_calendar_is_not_divided_by_the_scale` | New |
+| 81 | SGD without momentum | `netload/training.py` line 63: `torch.optim.SGD(model.parameters(), lr=settings["learning-rate"], momentum=0.9)` becomes `torch.optim.SGD(model.parameters(), lr=settings["learning-rate"])` | none | `test_three_steps_of_sgd_with_momentum_by_hand` | New |
+| 82 | A new household trains one epoch too few | `netload/variants.py` line 65: `for epoch in range(1, settings["newcomer-epochs"] + 1):` becomes `for epoch in range(1, settings["newcomer-epochs"]):` | none | `test_a_new_household_trains_a_fixed_number_of_epochs_or_keeps_the_shared_model` | New |
+| 83 | Score the recipe for new households on 15 days, and train it up to 22 October | `netload/variants.py` line 77: `if method == "newcomer" and score == "report": ⏎ score = "validation"                             # nothing is chosen in such a run: score all validation days ⏎ ` becomes `` | none | `test_the_recipe_is_scored_on_all_37_validation_days` | New |
+| 84 | Wilcoxon test without Pratt's rule: households without a change are left out | `netload/compare.py` line 78: `wilcoxon(difference, zero_method="pratt")` becomes `wilcoxon(difference)` | none | `test_better_equal_and_worse_by_hand`, `test_households_without_a_change_stay_in_the_wilcoxon_test` | New |
+| 85 | Success criteria 4 and 6 compare with each other's model | `scripts/tables.py` line 58: `for other in (best, START, "local", "fedavg"))` becomes `for other in (best, START, "fedavg", "local"))` | none | `test_the_success_criteria_by_hand` | New |
+| 86 | The columns “against naive” and “against start” are exchanged | `scripts/tables.py` line 29: `(("naive", best_naive(mae)), ("start", START)):` becomes `(("naive", START), ("start", best_naive(mae))):` | none | `test_the_tables_of_experiment_1_by_hand` | New |
+| 87 | Only the MASE is rounded | `netload/evaluate.py` line 48: `"mase": error / divisor,` becomes `"mase": round(error / divisor, 2),` | none | `test_no_metric_is_rounded` | New |
+| 88 | The server stores the model of the last round, not of the best one | `netload/server_app.py` line 70: `results.finish(folder, settings, rows, best_arrays.to_torch_state_dict()` becomes `results.finish(folder, settings, rows, arrays.to_torch_state_dict()` | none | `test_the_best_round_is_kept_and_not_the_last_one` | New |
+| 89 | Gossip stores the average model of the last round, not of the best one | `netload/gossip.py` line 101: `results.finish(folder, settings, rows, best_shared,` becomes `results.finish(folder, settings, rows, shared,` | none | `test_the_best_round_is_kept_and_not_the_last_one` | New |
+| 90 | In gossip all nodes share the weights of the household that trained last | `netload/gossip.py` line 78: `models[node] = copy_weights(model)` becomes `models[node] = model.state_dict()` | none | `test_gossip_trains_every_household_on_its_own_model` | New |
+| 91 | The client ignores the setting local-epochs | `netload/client_app.py` line 39: `loss = train(model, data, settings, order, settings["local-epochs"])` becomes `loss = train(model, data, settings, order)` | none | `test_one_round_is_the_weighted_average_computed_by_hand` | New |
+| 92 | Forget to set the gradients to zero | `netload/training.py` line 68: `optimizer.zero_grad() ⏎ ` becomes `` | none | `test_plain_fedavg_gives_the_same_losses_as_the_flower_app`, `test_gossip_trains_every_household_on_its_own_model`, `test_every_model_starts_at_the_smoothed_median_and_learns` and 1 more |  |

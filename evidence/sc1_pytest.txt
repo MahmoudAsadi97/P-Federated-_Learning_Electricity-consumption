@@ -1,41 +1,41 @@
 Success criterion 1: complete, tested data pipeline
-date:     2026-12-30 18:06 (Brussels)
-code:     commit 80052b9, branch starter
+date:     2026-12-30 23:06 (Brussels)
+code:     commit ad17416, branch starter
 run by:   an AI assistant (Claude Code) on a Linux machine in the cloud; the author has not repeated it yet
 raw data: raw.zip of release dataset-v1.0, SHA-256 854b18f4adfd269675baabe7388578f4a1b7bb440529c09854fa0952574ae449
 command:  pytest -v tests/test_households.py tests/test_windows.py
 
 ============================= test session starts ==============================
 platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- /home/user/mahmoudasadi97/p-federated-_learning_electricity-consumption/.venv/bin/python3
-cachedir: .pytest_cache
 rootdir: /home/user/mahmoudasadi97/p-federated-_learning_electricity-consumption
 configfile: pyproject.toml
 plugins: anyio-4.17.0, platformdirs-4.16.0
-collecting ... collected 24 items
+collecting ... collected 25 items
 
 tests/test_households.py::test_reference_calendar PASSED                 [  4%]
 tests/test_households.py::test_net_load_is_consumption_minus_injection_in_kw PASSED [  8%]
-tests/test_households.py::test_every_household_has_35136_finite_values PASSED [ 12%]
-tests/test_households.py::test_label_counts_equal_the_reference_calendar PASSED [ 16%]
-tests/test_households.py::test_364_complete_rows_and_2_masked PASSED     [ 20%]
-tests/test_households.py::test_every_value_is_in_the_row_of_its_own_date PASSED [ 25%]
-tests/test_households.py::test_label_written_as_value_comes_back_in_its_own_cell PASSED [ 29%]
-tests/test_households.py::test_day_table_equals_raw_zip PASSED           [ 33%]
-tests/test_households.py::test_lists_are_160_40_16_disjoint_and_unflagged PASSED [ 37%]
-tests/test_households.py::test_demo_devices_are_federation_households PASSED [ 41%]
-tests/test_households.py::test_household_files_gives_one_role_and_mixes_the_types PASSED [ 45%]
-tests/test_households.py::test_the_list_is_never_drawn_again PASSED      [ 50%]
-tests/test_households.py::test_every_file_holds_the_meter_and_type_of_the_list PASSED [ 54%]
-tests/test_windows.py::test_343_targets_split_259_37_47 PASSED           [ 58%]
-tests/test_windows.py::test_split_sizes_without_real_data PASSED         [ 62%]
-tests/test_windows.py::test_the_days_that_choose_never_give_a_score PASSED [ 66%]
-tests/test_windows.py::test_skipped_targets_touch_a_clock_change PASSED  [ 70%]
-tests/test_windows.py::test_window_is_the_7_days_before_the_target PASSED [ 75%]
-tests/test_windows.py::test_no_later_day_reaches_a_training_window PASSED [ 79%]
-tests/test_windows.py::test_scale_floor PASSED                           [ 83%]
-tests/test_windows.py::test_calendar_features PASSED                     [ 87%]
-tests/test_windows.py::test_scale_comes_from_the_input_days_only PASSED  [ 91%]
-tests/test_windows.py::test_calendar_belongs_to_the_target_day PASSED    [ 95%]
+tests/test_households.py::test_longest_run_by_hand PASSED                [ 12%]
+tests/test_households.py::test_every_household_has_35136_finite_values PASSED [ 16%]
+tests/test_households.py::test_label_counts_equal_the_reference_calendar PASSED [ 20%]
+tests/test_households.py::test_364_complete_rows_and_2_masked PASSED     [ 24%]
+tests/test_households.py::test_every_value_is_in_the_row_of_its_own_date PASSED [ 28%]
+tests/test_households.py::test_label_written_as_value_comes_back_in_its_own_cell PASSED [ 32%]
+tests/test_households.py::test_day_table_equals_raw_zip PASSED           [ 36%]
+tests/test_households.py::test_lists_are_160_40_16_disjoint_and_unflagged PASSED [ 40%]
+tests/test_households.py::test_demo_devices_are_federation_households PASSED [ 44%]
+tests/test_households.py::test_household_files_gives_one_role_and_mixes_the_types PASSED [ 48%]
+tests/test_households.py::test_the_list_is_never_drawn_again PASSED      [ 52%]
+tests/test_households.py::test_every_file_holds_the_meter_and_type_of_the_list PASSED [ 56%]
+tests/test_windows.py::test_343_targets_split_259_37_47 PASSED           [ 60%]
+tests/test_windows.py::test_split_sizes_without_real_data PASSED         [ 64%]
+tests/test_windows.py::test_the_days_that_choose_never_give_a_score PASSED [ 68%]
+tests/test_windows.py::test_skipped_targets_touch_a_clock_change PASSED  [ 72%]
+tests/test_windows.py::test_window_is_the_7_days_before_the_target PASSED [ 76%]
+tests/test_windows.py::test_no_later_day_reaches_a_training_window PASSED [ 80%]
+tests/test_windows.py::test_scale_floor PASSED                           [ 84%]
+tests/test_windows.py::test_calendar_features PASSED                     [ 88%]
+tests/test_windows.py::test_scale_comes_from_the_input_days_only PASSED  [ 92%]
+tests/test_windows.py::test_calendar_belongs_to_the_target_day PASSED    [ 96%]
 tests/test_windows.py::test_belgian_holidays_of_2024 PASSED              [100%]
 
-============================== 24 passed in 5.68s ==============================
+============================== 25 passed in 5.80s ==============================
