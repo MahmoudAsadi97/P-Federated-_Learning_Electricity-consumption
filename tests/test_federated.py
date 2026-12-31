@@ -208,12 +208,15 @@ def test_gossip_trains_every_household_on_its_own_model(settings):
     assert best_own["own-val-loss"] == pytest.approx(rounds["own-val-loss"].min())
 
 
-def test_the_own_models_of_gossip_are_scored_at_their_own_best_round(settings):
-    settings, folder = {**settings, "learning-rate": 0.01}, Path(settings["results-dir"]).with_name("gossip")
-    run_plain({**settings, "num-server-rounds": 8}, "gossip")
-    rounds, scores = pd.read_csv(folder / "rounds.csv"), pd.read_csv(folder / "households_own_model.csv").mae
-    best = json.loads((folder / "results.json").read_text())["best_own"]["round"]
-    assert best == rounds["own-val-loss"].idxmin() == 7 and rounds["val-loss"].idxmin() == 5
-    folder.rename(folder.with_name("long"))
-    run_plain({**settings, "num-server-rounds": best}, "gossip")                 # a run that ends exactly there
-    assert pd.read_csv(folder / "households_own_model.csv").mae.tolist() == scores.tolist()
+def test_the_own_models_of_gossip_are_scored_at_their_own_best_round(settings, monkeypatch):
+    # Invented losses give the same best rounds on every processor: 1 for the average model, 2 for the own models
+    folder, scores = Path(settings["results-dir"]).with_name("gossip"), []
+    for rounds in (3, 2):                                # the second run ends at the best round of the own models
+        losses = iter(np.repeat([3, 3, 1, 2, 2, 1, 2, 2], 8))    # per round: 8 times the average model, 8 own models
+        monkeypatch.setattr(gossip, "mean_loss", lambda *_: next(losses))
+        run_plain({**settings, "num-server-rounds": rounds}, "gossip")
+        summary = json.loads((folder / "results.json").read_text())
+        assert (summary["best"]["round"], summary["best_own"]["round"]) == (1, 2)
+        scores.append(pd.read_csv(folder / "households_own_model.csv").mae.tolist())
+        folder.rename(folder.with_name(f"{rounds} rounds"))
+    assert scores[0] == scores[1]

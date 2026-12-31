@@ -8,8 +8,8 @@ settings:
   shared-model: ../exp1/fedavg       # the FedAvg model of Experiment 1 with the same seed
   finetune-layers: all               # the recipe: choose it with recipe.yaml, before the tag config-v1
   optimizer: adam
-  learning-rate: 0.0003
-  newcomer-epochs: 5
+  learning-rate: 0.0001
+  newcomer-epochs: 2
   test-metrics: true                 # see exp1.yaml
 runs:
   weeks1: {weeks: 1}

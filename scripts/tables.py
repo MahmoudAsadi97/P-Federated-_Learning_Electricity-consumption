@@ -103,8 +103,10 @@ def main(folder):
         others = [best_naive(mae), START, *variants]
         tables["fedavg_against"] = pd.DataFrame({name: compare(mae.fedavg, mae[name]) for name in others}).T
     if {"fedavg", "gossip", "hybrid"} <= set(variants):  # criterion 5
-        means, pairs = tables["overall"][METRICS], (("gossip", "fedavg"), ("hybrid", "fedavg"), ("hybrid", "gossip"))
-        tables["three_methods"] = pd.DataFrame({f"{a} minus {b}": means.loc[a] - means.loc[b] for a, b in pairs}).T
+        means, pairs = tables["overall"][METRICS], (("gossip", "fedavg"), ("hybrid", "fedavg"), ("hybrid", "gossip"),
+                                                    ("gossip_own", "fedavg"), ("hybrid_own", "fedavg"))
+        tables["three_methods"] = pd.DataFrame({f"{a} minus {b}": means.loc[a] - means.loc[b] for a, b in pairs
+                                                if a in means.index}).T
     if "weeks1" in mae:                                  # Experiment 3; 1 week is the shared model itself
         tables["weeks"] = pd.DataFrame({name: compare(mae[name], mae.weeks1) for name in variants}).T
         tables["weeks"].insert(0, "training days", scores.groupby("variant").samples.first())

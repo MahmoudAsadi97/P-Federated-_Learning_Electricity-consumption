@@ -59,7 +59,7 @@ finetune-layers = "all"       # all | output
 shared-model = ""             # finetune, newcomer, demo: the stored model to start from (in an experiment file: a run)
 # new households (newcomer): no early stopping, always the same number of epochs
 weeks = 8                     # weeks of own data, just before the scored period
-newcomer-epochs = 5
+newcomer-epochs = 2
 # failures and waiting
 demo = false                  # false: stop at the first client error; true: go on with the clients that are left
 wait-seconds = 60             # give up if the clients are not connected by then

@@ -157,7 +157,7 @@ def test_the_tables_of_experiment_1_by_hand(tmp_path, monkeypatch, capsys):
     homes = pd.read_csv(HOUSEHOLD_LIST).iloc[[0, 1, 2, 27]]          # three households of one type, one of the next
     table = make_tables(tmp_path / "exp1", monkeypatch, homes, {
         "fedavg": [1.0, 2.0, 6.0, 3.0], "gossip": [2.0, 3.0, 10.0, 9.0], "hybrid": [1.0, 4.0, 7.0, 4.0],
-        "local": 5.0, "finetune_all": 1.5})
+        "local": 5.0, "finetune_all": 1.5, "gossip_own": 2.5})
     overall, methods = table("overall"), table("three_methods")
     fedavg = overall.loc["fedavg"]
     assert overall.index[0] == "finetune_all"            # the lowest MAE on top
@@ -167,7 +167,8 @@ def test_the_tables_of_experiment_1_by_hand(tmp_path, monkeypatch, capsys):
     for metric in ("mae", "rmse", "mase", "r2", "peak_error"):
         assert fedavg[metric] == 3 and fedavg[f"median {metric}"] == 2.5
         assert table(f"{metric}_per_type").loc["gossip", homes.group.unique()].tolist() == [5, 9]
-        assert methods[metric].tolist() == [3, 1, -2]    # gossip - fedavg, hybrid - fedavg, hybrid - gossip
+        assert methods[metric].tolist() == [3, 1, -2, -0.5]      # gossip and hybrid - fedavg, hybrid - gossip, and the
+    assert methods.index[-1] == "gossip_own minus fedavg"        # households' own gossip models - fedavg
     assert table("fedavg_against").loc["gossip", "mean change %"] == -50                 # 3 against 6
     # The mean of finetune_all is 1.5. The others have 6 (naive forecasts), 4 (start), 5 (local) and 3 (fedavg)
     for other, change in (("naive", -75), ("7-day-median", -75), ("start", -62.5), ("local", -70), ("shared", -50)):
