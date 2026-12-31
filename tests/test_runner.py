@@ -167,8 +167,10 @@ def test_kill_does_not_leave_a_training_behind(tmp_path):
         while runs.poll() is None and not (log.exists() and log.read_text().strip()):
             time.sleep(0.05)
         runs.terminate()                                 # the same as `kill` in a terminal
-    with pytest.raises(ProcessLookupError):
-        os.kill(int(log.read_text()), 0)                 # it would write into the folder of the next run
+    with pytest.raises(ProcessLookupError):              # still there, it would write into the folder of the next run
+        for _ in range(200):                             # on a busy computer it takes a moment until it is gone
+            os.kill(int(log.read_text()), 0)
+            time.sleep(0.05)
 
 
 def test_a_finished_run_with_other_settings_is_not_accepted(settings):
