@@ -18,17 +18,19 @@ OTHER_COLOURS = ["#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2
 
 
 def loss_curves(folder):
-    """Validation loss per round, averaged over the seeds, for every variant that has rounds."""
+    """Validation loss per round and per gigabyte sent, averaged over the seeds, for every variant that has rounds."""
     logs = [pd.read_csv(run / "rounds.csv").assign(variant=run.name.rsplit("_s", 1)[0])
             for run in run_folders(folder) if (run / "rounds.csv").exists()]
     logs = pd.concat([log for log in logs if "megabytes" in log])
-    figure, axis = plt.subplots(figsize=(7, 4))
+    figure, (left, right) = plt.subplots(1, 2, figsize=(10, 4), sharey=True)
     others = iter(OTHER_COLOURS)
     for variant, log in logs.groupby("variant"):
-        curve = log.groupby("round")["val-loss"].mean()
-        axis.plot(curve.index, curve, label=variant, color=COLOURS.get(variant) or next(others))
-    axis.set(xlabel="round", ylabel="validation loss (scaled)", title=f"Round 0 is the {START}")
-    axis.legend(frameon=False)
+        curve, colour = log.groupby("round")[["val-loss", "megabytes"]].mean(), COLOURS.get(variant) or next(others)
+        left.plot(curve.index, curve["val-loss"], label=variant, color=colour)
+        right.plot(curve.megabytes.cumsum()[1:] / 1000, curve["val-loss"][1:], color=colour)     # round 0 sends nothing
+    left.set(xlabel="round", ylabel="validation loss (scaled)", title=f"Round 0 is the {START}")
+    right.set(xlabel="gigabytes sent so far (each step is ten times more)", xscale="log", title="The same, by traffic")
+    left.legend(frameon=False)
     return figure
 
 
@@ -59,7 +61,7 @@ def weeks_of_data(mae):
     weeks = sorted(name for name in mae if name.startswith("weeks"))
     change = 100 * (mae[weeks].div(mae.weeks1, axis=0) - 1)
     figure, axis = plt.subplots(figsize=(7, 4))
-    axis.boxplot(change, tick_labels=[name[5:] for name in weeks], showfliers=False)
+    axis.boxplot(change, tick_labels=[name[5:] for name in weeks])
     axis.axhline(0, color="black", linewidth=0.8)
     axis.set(xlabel="weeks of own data", ylabel="change in MAE per household (%)", title="Against the shared model")
     return figure

@@ -157,7 +157,8 @@ def test_the_tables_of_experiment_1_by_hand(tmp_path, monkeypatch, capsys):
     for other, change in (("naive", -75), ("7-day-median", -75), ("start", -62.5), ("local", -70), ("shared", -50)):
         assert table(f"finetune_all_against_{other}")["mean change %"][0] == pytest.approx(change)
     printed = capsys.readouterr().out
-    assert all(words in printed for words in ("split 'report'\n", "\noverall\n", "\nsuccess criteria\n2. "))
+    wanted = ("split 'report'\naveraged over 1 seeds\n", "\noverall\n", "\nsuccess criteria\n2. ")
+    assert all(words in printed for words in wanted)
 
 
 def test_the_tables_of_a_folder_with_only_the_three_methods(tmp_path, monkeypatch):
@@ -194,7 +195,44 @@ def test_the_cost_of_a_run_counts_until_it_has_converged(tmp_path, monkeypatch):
     assert tables.training(tmp_path).loc["fedavg_s1"].to_dict() == {
         "weights": 10, "minutes": 2, "lowest val-loss": 2, "best round": 4, "converged": 3, "last round": 5,
         "megabytes": 6,                                  # rounds 0 to 3
-        "seconds per round": 3.5}                        # the middle of rounds 2 to 5
+        "seconds per round": 3.5,                        # the middle of rounds 2 to 5
+        "megabytes to equal loss": 8}                    # it is the only run: rounds 0 to 4, its best one
+
+
+def test_the_traffic_is_also_compared_at_one_loss_that_every_run_reaches(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(ROOT / "scripts")
+    import tables
+    for run, losses in {"fedavg_s1": [12, 8, 4, 2], "gossip_s1": [12, 9, 7, 7.5]}.items():
+        folder = tmp_path / run
+        folder.mkdir()
+        (folder / "settings.json").write_text("{}")
+        (folder / "results.json").write_text(json.dumps({"weights": 1, "seconds": 1, "best": {"round": 0}}))
+        pd.DataFrame({"val-loss": losses, "megabytes": [0, 10, 10, 10], "seconds": 1}).to_csv(folder / "rounds.csv")
+    # gossip never gets below 7. FedAvg is there in round 2; its own convergence is in round 3
+    assert tables.training(tmp_path)["megabytes to equal loss"].tolist() == [20, 20]
+    assert tables.training(tmp_path).megabytes.tolist() == [30, 20]
+
+
+def test_the_cost_of_a_variant_is_the_mean_over_its_seeds(monkeypatch):
+    monkeypatch.syspath_prepend(ROOT / "scripts")
+    import tables
+    overall = pd.DataFrame({"mae": {"finetune_all": 0.4, "fedavg": 0.5, "gossip": 0.6, "smoothed median": 0.7}})
+    runs = pd.DataFrame({"weights": 1, "best round": [None, 200, 100, 90], "converged": [None, 110, 130, 50],
+                         "megabytes": [None, 11, 13, 5], "megabytes to equal loss": [None, 4, 6, 8]},
+                        index=["finetune_all_s1", "fedavg_s1", "fedavg_s2", "gossip_s1"])
+    table = tables.cost(overall, runs)                   # fine-tuning and the smoothed median have no rounds
+    assert table.to_dict("index") == {
+        "fedavg": {"mae": 0.5, "best round": 150, "converged": 120, "megabytes": 12, "megabytes to equal loss": 5},
+        "gossip": {"mae": 0.6, "best round": 90, "converged": 50, "megabytes": 5, "megabytes to equal loss": 8}}
+
+
+def test_one_seed_cannot_show_that_training_is_repeatable(monkeypatch):
+    monkeypatch.syspath_prepend(ROOT / "scripts")
+    import tables
+    mae = pd.DataFrame({**dict.fromkeys([*AGREED, START, "fedavg", "local"], 2.0), "finetune_all": [1.0] * 5})
+    scores = pd.DataFrame({"variant": "fedavg", "seed": [1, 1, 2, 2], "mae": 2.0})
+    assert "(below 5%: True)" in tables.criteria(scores, mae)[0]
+    assert "(below 5%: False)" in tables.criteria(scores[scores.seed == 1], mae)[0]
 
 
 def test_households_without_a_change_stay_in_the_wilcoxon_test():

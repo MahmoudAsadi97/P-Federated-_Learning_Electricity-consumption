@@ -14,7 +14,9 @@ from netload.config import HOUSEHOLD_LIST
 
 PRIMARY = "finetune_all"           # the personalised model of criteria 3, 4 and 6: fixed before the tag config-v1
 METRICS = ["mae", "rmse", "mase", "r2", "peak_error"]
-NOTES = {"training": "Do not compare the minutes and the seconds per round of FedAvg with those of gossip and hybrid:\n"
+NOTES = {"overall": "ms per forecast: every variant has the same network. FedAvg is measured while several clients\n"
+                    "compute at the same time, so it only looks slower.",
+         "training": "Do not compare the minutes and the seconds per round of FedAvg with those of gossip and hybrid:\n"
                      "Flower trains on all processors, the others on one. experiments/round_time.yaml measures all\n"
                      "three in the same loop."}
 
@@ -35,20 +37,33 @@ def overall(scores, naive):
 
 def training(folder):
     """One row per run: weights, minutes, lowest validation loss, and for runs with rounds what the rounds cost."""
-    rows = []
+    rows, logs = [], {}
     for run in run_folders(folder):
         summary = json.loads((run / "results.json").read_text())
         row = {"run": run.name, "weights": summary["weights"], "minutes": summary["seconds"] / 60}
         if (run / "rounds.csv").exists():                # not for a variant with one model per household
             rounds = pd.read_csv(run / "rounds.csv")
-            row["lowest val-loss"] = rounds["val-loss"].min()                           # chooses between settings
+            row["lowest val-loss"] = rounds["val-loss"].min()                           # only to look at
         if "best" in summary:
             ready = converged_round(rounds["val-loss"])
             row |= {"best round": summary["best"]["round"], "converged": ready, "last round": len(rounds) - 1,
                     "megabytes": rounds.megabytes[:ready + 1].sum(),                    # until it has converged
                     "seconds per round": rounds.seconds[2:].median()}                   # rounds 0 and 1 start slowly
+            logs[run.name] = rounds
         rows.append(row)
-    return pd.DataFrame(rows).set_index("run")
+    table = pd.DataFrame(rows).set_index("run")
+    if logs:                                             # a run can converge early to a worse model, so also compare
+        equal = max(log["val-loss"].min() for log in logs.values())        # the traffic until all have the same loss
+        for run, log in logs.items():
+            table.loc[run, "megabytes to equal loss"] = log.megabytes[:(log["val-loss"] <= equal).argmax() + 1].sum()
+    return table
+
+
+def cost(table, runs):
+    """Sub-question 8: the error of every variant and its rounds and megabytes, averaged over the seeds."""
+    means = runs.groupby(lambda run: run.rsplit("_s", 1)[0]).mean()
+    columns = ["best round", "converged", "megabytes", "megabytes to equal loss"]
+    return table[["mae"]].join(means[columns].dropna(), how="inner")
 
 
 def criteria(scores, mae):
@@ -56,14 +71,15 @@ def criteria(scores, mae):
     seeds, best = scores[scores.variant == "fedavg"].groupby("seed").mae.mean(), best_naive(mae)
     spread = 100 * (seeds.max() - seeds.min()) / seeds.min()
     naive, start, local, shared = (compare(mae[PRIMARY], mae[other]) for other in (best, START, "local", "fedavg"))
-    return [f"2. {len(seeds)} seeds differ by {spread:.2f}% (below 5%: {spread < 5})",
+    return [f"2. {len(seeds)} seeds differ by {spread:.2f}% (below 5%: {len(seeds) > 1 and spread < 5})",
             f"3. mean MAE {naive['mean change %']:+.2f}% against the {best} (below 0: {naive['mean change %'] < 0}); "
-            f"better for {naive['better %']:.0f}% of the households (target 60%: {naive['better %'] >= 60})",
+            f"better for {naive['better %']:.3g}% of the households (target 60%: {naive['better %'] >= 60})",
             f"   what learning adds to the {START}: mean MAE {start['mean change %']:+.2f}%, "
-            f"better for {start['better %']:.0f}%",
-            f"4. better than local-only for {local['better %']:.0f}% (minimum 60%: {local['better %'] >= 60})",
+            f"better for {start['better %']:.3g}%",
+            f"4. better than local-only for {local['better %']:.3g}% (minimum 60%: {local['better %'] >= 60}); "
+            f"95% interval {local['from %']:.0f} to {local['to %']:.0f}%",
             f"6. against the shared model: mean MAE {shared['mean change %']:+.2f}%, "
-            f"better for {shared['better %']:.0f}%, Wilcoxon p = {shared['p']:.4f}"]
+            f"better for {shared['better %']:.3g}%, Wilcoxon p = {shared['p']:.2g}"]
 
 
 def main(folder):
@@ -74,6 +90,8 @@ def main(folder):
     mae, variants = per_household(pd.concat([scores, naive])), sorted(set(scores.variant))
     group = pd.read_csv(HOUSEHOLD_LIST).set_index("meter").group
     tables = {"overall": overall(scores, naive), "training": training(folder)}
+    if "converged" in tables["training"]:
+        tables["cost"] = cost(tables["overall"], tables["training"])
     for metric in METRICS:
         table = per_household(pd.concat([scores, naive]), metric)
         tables[f"{metric}_per_type"] = table.groupby(group[table.index], sort=False).mean().T
@@ -98,9 +116,10 @@ def main(folder):
         tables["recipe"] = table.sort_values("mean change %")
     (folder / "tables").mkdir(exist_ok=True)
     print(f"scored on the split '{scores.split.iloc[0]}'")
+    print(f"averaged over {scores.seed.nunique()} seeds")
     for name, table in tables.items():
         table.to_csv(folder / "tables" / f"{name}.csv")
-        print(f"\n{name}\n{table.to_string(float_format=lambda value: f'{value:.4g}')}", NOTES.get(name, ""), sep="\n")
+        print(f"\n{name}\n{table.to_string(float_format=lambda value: f'{value:.5g}')}", NOTES.get(name, ""), sep="\n")
     if PRIMARY in mae:
         print("\nsuccess criteria", *criteria(scores, mae), sep="\n")
     if "weeks" in tables:

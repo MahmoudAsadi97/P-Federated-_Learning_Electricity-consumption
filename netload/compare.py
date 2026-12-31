@@ -32,7 +32,7 @@ def run_folders(experiment):
 def read_scores(experiment):
     """Return the scores of all runs of an experiment, with the variant and the seed of each run.
 
-    Stops if a run is missing: an average over 2 instead of 3 seeds would look normal.
+    Stops if a run is not finished, or if one variant has fewer seeds than the others: its average would look normal.
     """
     tables = []
     for folder in run_folders(experiment):
