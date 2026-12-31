@@ -9,8 +9,8 @@ runs:                      # fedavg, gossip and hybrid use the optimizer and lea
   centralised:     {method: centralised, optimizer: adam, learning-rate: 0.0003}
   fedavg:          {method: fedavg}
   finetune_all:
-    {method: finetune, finetune-layers: all, shared-model: fedavg, optimizer: adam, learning-rate: 0.0003}
+    {method: finetune, finetune-layers: all, shared-model: fedavg, optimizer: adam, learning-rate: 0.0001}
   finetune_output:
-    {method: finetune, finetune-layers: output, shared-model: fedavg, optimizer: adam, learning-rate: 0.001}
+    {method: finetune, finetune-layers: output, shared-model: fedavg, optimizer: adam, learning-rate: 0.0003}
   gossip:          {method: gossip}
   hybrid:          {method: hybrid}

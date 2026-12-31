@@ -1,7 +1,8 @@
 # Dry run (one seed, 18 runs, about 2.5 hours one after the other): choose the learning rate per variant and check the
 # number of rounds. A run chooses its round or epoch on 1 - 22 October and is scored on 23 October - 14 November.
 # Compare the column "mae" in the first table of scripts/tables.py. A difference below 0.1% is a tie: then the rate in
-# pyproject.toml (fedavg, gossip, hybrid) or in experiments/exp1.yaml (all others) stays.
+# pyproject.toml (fedavg, gossip, hybrid) or in experiments/exp1.yaml (all others) stays. Otherwise take the highest
+# rate that is less than 0.1% behind the best one: it needs the fewest rounds.
 # The rates are a factor 3 apart. If the lowest or the highest one wins, add a rate on that side.
 seeds: [1]
 settings: {optimizer: adam}
