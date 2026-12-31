@@ -32,7 +32,8 @@ def run_folders(experiment):
 def read_scores(experiment):
     """Return the scores of all runs of an experiment, with the variant and the seed of each run.
 
-    Stops if a run is not finished, or if one variant has fewer seeds than the others: its average would look normal.
+    Stops if a run is not finished, or if a variant has fewer seeds or households than another: its average would look
+    normal.
     """
     tables = []
     for folder in run_folders(experiment):
@@ -44,9 +45,9 @@ def read_scores(experiment):
         if own.exists():
             tables.append(pd.read_csv(own).assign(variant=f"{variant}_own", seed=int(seed)))
     scores = pd.concat(tables, ignore_index=True)
-    seeds = scores.groupby("variant").seed.nunique()
-    if seeds.nunique() > 1:
-        raise ValueError(f"not every variant has the same number of seeds:\n{seeds}")
+    counts = scores.groupby("variant")[["seed", "household"]].nunique()
+    if counts.nunique().max() > 1:
+        raise ValueError(f"not every variant has the same number of seeds and households:\n{counts}")
     return scores
 
 
@@ -110,8 +111,9 @@ def weeks_needed(table):
     """Sub-question 9: the fewest weeks of own data with a significant gain over the shared model, or None.
 
     `table` has one row per number of weeks, in ascending order, with the results of `compare` and "p corrected".
+    The test has two sides: a small p-value can also mean a loss. So the mean and the median must both be lower.
     """
-    enough = table[(table["median change kW"] < 0) & (table["p corrected"] < 0.05)]
+    enough = table[(table["mean change %"] < 0) & (table["median change kW"] < 0) & (table["p corrected"] < 0.05)]
     return enough.index[0] if len(enough) else None
 
 

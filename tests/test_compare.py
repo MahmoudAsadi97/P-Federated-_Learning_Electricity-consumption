@@ -38,6 +38,10 @@ def test_a_missing_run_or_seed_is_not_averaged_away(tmp_path):
     write_run(tmp_path, "fedavg_s2", [1.0], done=False)
     with pytest.raises(FileNotFoundError, match="fedavg_s2 is not finished"):
         read_scores(tmp_path)
+    write_run(tmp_path / "scale", "local_s1", [1.0, 2.0])
+    write_run(tmp_path / "scale", "fedavg_s1", [1.0])    # on fewer households than the other one
+    with pytest.raises(ValueError, match="same number of seeds and households"):
+        read_scores(tmp_path / "scale")
 
 
 def test_experiment_2_is_compared_with_fedavg_of_the_same_seeds(tmp_path):
@@ -78,10 +82,11 @@ def test_holm_by_hand():
 
 
 def test_the_fewest_weeks_need_a_gain_and_a_corrected_p_value():
-    table = pd.DataFrame({"median change kW": [0.0, 0.0, -0.1, -0.1, -0.2],
-                          "p corrected": [np.nan, 0.01, 0.05, 0.04, 0.01]}, index=[f"weeks{n}" for n in range(1, 6)])
-    assert weeks_needed(table) == "weeks4"               # 2 weeks change nothing, 3 weeks are exactly at the limit
-    assert weeks_needed(table[:3]) is None
+    table = pd.DataFrame({"mean change %": [0, -1, -1, 2, -1, -2], "median change kW": [0, 0, -0.1, -0.1, -0.1, -0.2],
+                          "p corrected": [np.nan, 0.01, 0.05, 0.01, 0.04, 0.01]},
+                         index=[f"weeks{number}" for number in range(1, 7)])
+    assert weeks_needed(table) == "weeks5"               # 2: the median is 0, 3: at the limit, 4: the mean is worse
+    assert weeks_needed(table[:4]) is None
 
 
 @pytest.mark.parametrize("label, types", [("heat pump", "WP"), ("electric vehicle", "EV"),

@@ -14,11 +14,11 @@ from netload.config import HOUSEHOLD_LIST
 
 PRIMARY = "finetune_all"           # the personalised model of criteria 3, 4 and 6: fixed before the tag config-v1
 METRICS = ["mae", "rmse", "mase", "r2", "peak_error"]
-NOTES = {"overall": "ms per forecast: every variant has the same network. FedAvg is measured while several clients\n"
-                    "compute at the same time, so it only looks slower.",
-         "training": "Do not compare the minutes and the seconds per round of FedAvg with those of gossip and hybrid:\n"
-                     "Flower trains on all processors, the others on one. experiments/round_time.yaml measures all\n"
-                     "three in the same loop."}
+NOTES = {"overall": "ms per forecast: FedAvg is measured while several clients compute at the same time, so it looks\n"
+                    "slower than the same network in another variant.",
+         "training": "Experiment 1: do not compare the minutes and the seconds per round of FedAvg with those of\n"
+                     "gossip and hybrid. Flower trains on all processors, the others on one. The experiment\n"
+                     "round_time.yaml measures all three in the same loop."}
 
 
 def overall(scores, naive):
@@ -79,7 +79,7 @@ def criteria(scores, mae):
             f"4. better than local-only for {local['better %']:.3g}% (minimum 60%: {local['better %'] >= 60}); "
             f"95% interval {local['from %']:.0f} to {local['to %']:.0f}%",
             f"6. against the shared model: mean MAE {shared['mean change %']:+.2f}%, "
-            f"better for {shared['better %']:.3g}%, Wilcoxon p = {shared['p']:.2g}"]
+            f"better for {shared['better %']:.3g}%, Wilcoxon p = {shared['p']:.3g}"]
 
 
 def main(folder):

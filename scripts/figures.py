@@ -12,7 +12,7 @@ matplotlib.use("Agg")                    # draw into files, without a screen
 import matplotlib.pyplot as plt          # noqa: E402
 
 # colours that stay different for colour-blind readers; a variant has the same colour in every figure
-COLOURS = {"fedavg": "#257de0", "gossip": "#f47230", "hybrid": "#00b894",
+COLOURS = {"fedavg": "#257de0", "fedavg_plain": "#257de0", "gossip": "#f47230", "hybrid": "#00b894",
            START: "#8c8c8c", "local": "#f2a600", "finetune_all": "#008a17"}
 OTHER_COLOURS = ["#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2"]        # for the runs of Experiment 2
 
