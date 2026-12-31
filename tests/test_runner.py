@@ -33,10 +33,10 @@ def test_a_rehearsal_is_the_same_experiment_with_the_test_period_closed(monkeypa
 
 
 def test_flower_always_gets_the_number_of_clients():
-    settings = runner.read_runs(ROOT / "experiments/dry_run.yaml")["fedavg_lr0.5_s1"]
+    settings = runner.read_runs(ROOT / "experiments/exp2.yaml", "rehearsal")["part0.1_s1"]
     command = runner.command(settings)
     assert command[:2] == ["flwr", "run"] and command[5].startswith("num-supernodes=160 client-resources-num-cpus=1")
-    assert "learning-rate=0.5" in command[-1] and 'optimizer="sgd"' in command[-1]
+    assert "participation=0.1" in command[-1] and 'optimizer="sgd"' in command[-1]
 
 
 @pytest.mark.parametrize("module, methods", [("gossip", ["gossip", "hybrid", "fedavg-plain"]),
@@ -127,10 +127,10 @@ def test_the_options_and_the_line_of_a_finished_run(monkeypatch, capsys, tmp_pat
     assert not folder.exists()                           # --list starts nothing
     summary |= {"split": "report", "means": {"mae": 0.5}, "best": {"round": 4}}
     code, text = start("--rehearsal")
-    assert code == 0 and text.startswith("a_s1: finished, mean MAE 0.5000 kW, best round 4 of 300, 0 s\n")
+    assert code == 0 and text.startswith("a_s1: finished, mean MAE 0.5000 kW, best round 4 of 600, 0 s\n")
     assert "Changed after these runs: gossip.py." in text
     summary |= {"split": "test"}
-    assert start("--rehearsal")[1].startswith("a_s1: finished, best round 4 of 300, 0 s\n")       # no test score
+    assert start("--rehearsal")[1].startswith("a_s1: finished, best round 4 of 600, 0 s\n")       # no test score
 
 
 def test_a_second_runner_on_the_same_experiment_stops_at_once(monkeypatch, tmp_path):

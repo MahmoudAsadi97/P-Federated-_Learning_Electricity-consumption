@@ -1,4 +1,4 @@
-# Experiment 1: all variants on the same 160 households, 3 seeds (21 runs, about 2.5 hours on 4 cores).
+# Experiment 1: all variants on the same 160 households, 3 seeds (21 runs, about 4.5 hours on 4 cores).
 # The night before the tag config-v1: the same file with --rehearsal, which leaves the test period closed.
 # The naive forecasts need no training; scripts/tables.py adds them.
 seeds: [1, 2, 3]

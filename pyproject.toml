@@ -45,11 +45,11 @@ role = "federation"           # households of this role in data/households.csv
 clients = 160                 # the server waits until this many clients are connected
 # training
 optimizer = "sgd"             # sgd (momentum 0.9) | adam
-learning-rate = 0.5           # for fedavg, gossip and hybrid; the other variants use adam, see exp1.yaml
+learning-rate = 0.05          # for fedavg, gossip and hybrid; the other variants use adam, see exp1.yaml
 batch-size = 32
 local-epochs = 1
 # rounds (fedavg, gossip, hybrid)
-num-server-rounds = 300
+num-server-rounds = 600       # more rounds lower the validation loss by less than 0.1%
 participation = 1.0           # share of the clients that train in a round
 average-every = 10            # hybrid: average over all nodes after every 10th round
 # early stopping (local, centralised, finetune)

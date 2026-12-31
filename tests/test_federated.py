@@ -206,3 +206,14 @@ def test_gossip_trains_every_household_on_its_own_model(settings):
     assert rounds["own-val-loss"][0] == pytest.approx(rounds["val-loss"][0])     # at the start all models are the same
     best_own = json.loads((folder / "results.json").read_text())["best_own"]     # their own best round
     assert best_own["own-val-loss"] == pytest.approx(rounds["own-val-loss"].min())
+
+
+def test_the_own_models_of_gossip_are_scored_at_their_own_best_round(settings):
+    settings, folder = {**settings, "learning-rate": 0.01}, Path(settings["results-dir"]).with_name("gossip")
+    run_plain({**settings, "num-server-rounds": 8}, "gossip")
+    rounds, scores = pd.read_csv(folder / "rounds.csv"), pd.read_csv(folder / "households_own_model.csv").mae
+    best = json.loads((folder / "results.json").read_text())["best_own"]["round"]
+    assert best == rounds["own-val-loss"].idxmin() == 7 and rounds["val-loss"].idxmin() == 5
+    folder.rename(folder.with_name("long"))
+    run_plain({**settings, "num-server-rounds": best}, "gossip")                 # a run that ends exactly there
+    assert pd.read_csv(folder / "households_own_model.csv").mae.tolist() == scores.tolist()

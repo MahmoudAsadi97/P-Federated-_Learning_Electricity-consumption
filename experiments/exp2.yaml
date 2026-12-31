@@ -1,4 +1,4 @@
-# Experiment 2: how local epochs and participation change FedAvg, 3 seeds (15 runs, about 3 hours on 4 cores).
+# Experiment 2: how local epochs and participation change FedAvg, 3 seeds (15 runs, about 6 hours on 4 cores).
 # The reference (1 local epoch, all clients) is the run "fedavg" of Experiment 1.
 seeds: [1, 2, 3]
 settings:
