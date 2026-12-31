@@ -32,8 +32,8 @@ def run_folders(experiment):
 def read_scores(experiment):
     """Return the scores of all runs of an experiment, with the variant and the seed of each run.
 
-    Stops if a run is not finished, or if a variant has fewer seeds or households than another: its average would look
-    normal.
+    Stops if a run is not finished, if two processes wrote into its folder, or if a variant has fewer seeds or
+    households than another: the average would look normal.
     """
     tables = []
     for folder in run_folders(experiment):
@@ -41,6 +41,9 @@ def read_scores(experiment):
             raise FileNotFoundError(f"{folder} is not finished: start the same experiment file again")
         variant, seed = folder.name.rsplit("_s", 1)
         tables.append(pd.read_csv(folder / "households.csv").assign(variant=variant, seed=int(seed)))
+        log = pd.read_csv(folder / "rounds.csv")["round"].tolist() if (folder / "rounds.csv").exists() else []
+        if tables[-1].household.duplicated().any() or log != list(range(len(log))):      # each round and household once
+            raise ValueError(f"two processes wrote into {folder}: delete it and start the same experiment file again")
         own = folder / "households_own_model.csv"        # gossip and hybrid: every node with its own model
         if own.exists():
             tables.append(pd.read_csv(own).assign(variant=f"{variant}_own", seed=int(seed)))

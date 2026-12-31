@@ -1,7 +1,9 @@
 """Experiment files and the rule 'finished only with a marker'."""
 import json
+import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -153,6 +155,20 @@ def test_a_second_runner_on_the_same_experiment_stops_at_once(monkeypatch, tmp_p
         assert start("--smoke") == 1 and len(started) == 1                   # and so is the small version of the file
         other.communicate(b"\n")
     assert start() == 1 and len(started) == 2            # the other one has ended
+
+
+def test_kill_does_not_leave_a_training_behind(tmp_path):
+    (tmp_path / "small.yaml").write_text("seeds: [1]\nruns:\n  a: {method: local}\n")
+    training = "import os, time; print(os.getpid(), flush=True); time.sleep(60)"
+    work = (f"import sys; from pathlib import Path; from netload import runner; runner.ROOT = Path({str(tmp_path)!r}); "
+            f"runner.command = lambda settings: [sys.executable, '-c', {training!r}]; runner.main()")
+    log = tmp_path / "results/small/a_s1/log.txt"
+    with subprocess.Popen([sys.executable, "-c", work, str(tmp_path / "small.yaml")], cwd=ROOT) as runs:
+        while runs.poll() is None and not (log.exists() and log.read_text().strip()):
+            time.sleep(0.05)
+        runs.terminate()                                 # the same as `kill` in a terminal
+    with pytest.raises(ProcessLookupError):
+        os.kill(int(log.read_text()), 0)                 # it would write into the folder of the next run
 
 
 def test_a_finished_run_with_other_settings_is_not_accepted(settings):

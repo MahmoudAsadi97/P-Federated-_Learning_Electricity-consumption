@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -160,6 +161,7 @@ def main():
     parser.add_argument("--rehearsal", dest="option", action="store_const", const="rehearsal")
     parser.add_argument("--list", action="store_true")
     options = parser.parse_args()
+    signal.signal(signal.SIGTERM, signal.default_int_handler)      # `kill` works like Ctrl-C: it also ends the training
     problems, changes, flower_failed = 0, set(), False
     runs = read_runs(options.file, options.option)
     if not options.list:

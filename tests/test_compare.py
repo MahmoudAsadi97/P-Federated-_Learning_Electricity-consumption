@@ -44,6 +44,17 @@ def test_a_missing_run_or_seed_is_not_averaged_away(tmp_path):
         read_scores(tmp_path / "scale")
 
 
+@pytest.mark.parametrize("households, rounds", [([1, 2, 1, 2], [0, 1, 2]), ([1, 2], [0, 1, 0, 1, 2]), ([1, 2], [1, 2])])
+def test_a_folder_that_two_processes_wrote_into_is_refused(households, rounds, tmp_path):
+    write_run(tmp_path, "gossip_s1", [1.0, 2.0])
+    pd.DataFrame({"round": [0, 1, 2]}).to_csv(tmp_path / "gossip_s1/rounds.csv")
+    assert len(read_scores(tmp_path)) == 2
+    pd.DataFrame({"split": "report", "household": households, "mae": 1.0}).to_csv(tmp_path / "gossip_s1/households.csv")
+    pd.DataFrame({"round": rounds}).to_csv(tmp_path / "gossip_s1/rounds.csv")
+    with pytest.raises(ValueError, match="two processes wrote into .*gossip_s1"):
+        read_scores(tmp_path)
+
+
 def test_experiment_2_is_compared_with_fedavg_of_the_same_seeds(tmp_path):
     for seed in (1, 2, 3):
         write_run(tmp_path / "exp1", f"fedavg_s{seed}", [1.0])
