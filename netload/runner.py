@@ -6,6 +6,7 @@ python -m netload.runner experiments/exp1.yaml --rehearsal   the same runs, comp
 python -m netload.runner experiments/exp1.yaml --list        only show what is finished
 """
 import argparse
+import fcntl
 import hashlib
 import json
 import os
@@ -140,6 +141,17 @@ def state(settings):
     return "finished"
 
 
+def reserve(folder):
+    """Stop if another runner works on this experiment: two at once would write into the same files."""
+    folder.mkdir(parents=True, exist_ok=True)
+    lock = open(folder / "runner.lock", "w")
+    try:
+        fcntl.lockf(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        sys.exit(f"Another runner is working on {folder}, so this one stops. To see what is finished, add --list.")
+    return lock                                          # free again when this process ends, also after a crash
+
+
 def main():
     """Go through the runs of one file; a failed run does not stop the others."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -149,7 +161,10 @@ def main():
     parser.add_argument("--list", action="store_true")
     options = parser.parse_args()
     problems, changes, flower_failed = 0, set(), False
-    for name, settings in read_runs(options.file, options.option).items():
+    runs = read_runs(options.file, options.option)
+    if not options.list:
+        lock = reserve(ROOT / "results" / options.option / Path(options.file).stem)     # noqa: F841, stays open
+    for name, settings in runs.items():
         start, folder, now = time.time(), Path(settings["results-dir"]), state(settings)
         if now == "missing" and not options.list:
             now = "finished" if run(settings) else "FAILED, read log.txt in"

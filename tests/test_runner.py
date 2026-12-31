@@ -131,6 +131,30 @@ def test_the_options_and_the_line_of_a_finished_run(monkeypatch, capsys, tmp_pat
     assert start("--rehearsal")[1].startswith("a_s1: finished, best round 4 of 300, 0 s\n")       # no test score
 
 
+def test_a_second_runner_on_the_same_experiment_stops_at_once(monkeypatch, tmp_path):
+    (tmp_path / "small.yaml").write_text("seeds: [1]\nruns:\n  a: {method: local}\n")
+    started = []
+    monkeypatch.setattr(runner, "ROOT", tmp_path)
+    monkeypatch.setattr(runner, "run", lambda settings: started.append(settings["results-dir"]))
+
+    def start(*options):
+        monkeypatch.setattr(sys, "argv", ["runner", str(tmp_path / "small.yaml"), *options])
+        with pytest.raises(SystemExit) as stop:
+            runner.main()
+        return stop.value.code
+
+    lock = tmp_path / "results/small/runner.lock"
+    lock.parent.mkdir(parents=True)
+    work = f"import fcntl; f = open({str(lock)!r}, 'w'); fcntl.lockf(f, fcntl.LOCK_EX); print(flush=True); input()"
+    with subprocess.Popen([sys.executable, "-c", work], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as other:
+        other.stdout.readline()                          # from now on the other one is working
+        assert start().startswith("Another runner is working on") and not started
+        assert start("--list") == 1 and not started      # looking is allowed,
+        assert start("--smoke") == 1 and len(started) == 1                   # and so is the small version of the file
+        other.communicate(b"\n")
+    assert start() == 1 and len(started) == 2            # the other one has ended
+
+
 def test_a_finished_run_with_other_settings_is_not_accepted(settings):
     folder = Path(settings["results-dir"])
     folder.mkdir()
