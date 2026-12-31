@@ -14,9 +14,14 @@ def save_household(path, meter, group, day, quarter, net_kw):
 
 def load_household(path):
     """Read one household file into a plain dictionary."""
-    with np.load(path) as file:
-        return {"meter": int(file["meter"]), "group": str(file["group"]),
-                "day": file["day"], "quarter": file["quarter"], "net_kw": file["net_kw"]}
+    try:
+        with np.load(path) as file:
+            return {"meter": int(file["meter"]), "group": str(file["group"]),
+                    "day": file["day"], "quarter": file["quarter"], "net_kw": file["net_kw"]}
+    except FileNotFoundError:
+        raise                                           # this message has the name of the file already
+    except Exception as problem:
+        raise ValueError(f"{path} is damaged: make it again with 'python -m netload.export'") from problem
 
 
 def household_files(role, data=DATA):

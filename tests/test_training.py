@@ -1,4 +1,6 @@
 """Models, shuffling, early stopping and fine-tuning."""
+from pathlib import Path
+
 import numpy as np
 import pytest
 import torch
@@ -15,6 +17,14 @@ from netload.windows import day_table
 @pytest.fixture
 def files(settings):
     return household_files("federation", settings["data-dir"])
+
+
+def test_a_damaged_household_file_is_refused_by_name(files, tmp_path):
+    broken = tmp_path / "41.npz"
+    for content in (b"this is not a household file", Path(files[0]).read_bytes()[:5000], b""):
+        broken.write_bytes(content)
+        with pytest.raises(ValueError, match="41.npz is damaged"):
+            load_household(broken)
 
 
 @pytest.mark.parametrize("name", ["linear", "mlp", "cnn", "gru"])
