@@ -182,6 +182,17 @@ def test_a_finished_run_with_other_settings_is_not_accepted(settings):
     assert "OTHER SETTINGS" in runner.state({**settings, "learning-rate": 0.5})
 
 
+def test_a_setting_that_a_run_does_not_use_does_not_ask_to_repeat_it(settings):
+    folder = Path(settings["results-dir"])
+    folder.mkdir()
+    (folder / "DONE").touch()
+    for method, answer in (("fedavg", "finished"), ("newcomer", "made with OTHER SETTINGS, delete to repeat")):
+        used = {**settings, "method": method}
+        (folder / "settings.json").write_text(json.dumps(used))
+        assert runner.state({**used, "round-timeout": 80, "wait-seconds": 5}) == "finished"       # for the demo
+        assert runner.state({**used, "newcomer-epochs": used["newcomer-epochs"] + 1}) == answer   # for new households
+
+
 def test_a_run_made_from_an_older_shared_model_is_not_accepted(settings, monkeypatch, tmp_path):
     folder, model = Path(settings["results-dir"]), tmp_path / "model.pt"
     model.write_bytes(b"first version")

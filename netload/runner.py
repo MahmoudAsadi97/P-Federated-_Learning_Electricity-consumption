@@ -134,7 +134,10 @@ def state(settings):
     if settings["demo"] or not (folder / "DONE").exists():
         return "missing"                                 # a demo starts again every time
     used = json.loads((folder / "settings.json").read_text())
-    harmless = ("data-dir", "results-dir", "shared-model", "test-period-open")     # moved folder, lock opened later
+    harmless = ["data-dir", "results-dir", "shared-model", "test-period-open"]     # moved folder, lock opened later
+    harmless += ["wait-seconds", "round-timeout"]        # they matter for the demo; other runs stop at a lost client
+    if settings["method"] != "newcomer":
+        harmless += ["weeks", "newcomer-epochs"]         # no other method reads these two
     if any(used.get(key) != value for key, value in settings.items() if key not in harmless):
         return "made with OTHER SETTINGS, delete to repeat"
     if used.get("started-from", "") != fingerprint(settings["shared-model"]):
