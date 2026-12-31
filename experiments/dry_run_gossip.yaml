@@ -1,0 +1,12 @@
+# Dry run for gossip and hybrid (one seed, 6 runs, about 1.5 hours one after the other): is the learning rate of FedAvg
+# also right for them? The same three rates and the same rule as in dry_run.yaml: the column "mae" in the first table of
+# scripts/tables.py decides, a difference below 0.1% is a tie, and in a tie the rate in pyproject.toml stays.
+seeds: [1]
+settings: {optimizer: sgd}
+runs:
+  gossip_lr0.15: {method: gossip, learning-rate: 0.15}
+  gossip_lr0.5:  {method: gossip, learning-rate: 0.5}
+  gossip_lr1.5:  {method: gossip, learning-rate: 1.5}
+  hybrid_lr0.15: {method: hybrid, learning-rate: 0.15}
+  hybrid_lr0.5:  {method: hybrid, learning-rate: 0.5}
+  hybrid_lr1.5:  {method: hybrid, learning-rate: 1.5}
