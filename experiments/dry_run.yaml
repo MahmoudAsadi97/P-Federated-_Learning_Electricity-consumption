@@ -1,4 +1,4 @@
-# Dry run (one seed, 18 runs, about 2.5 hours one after the other): choose the learning rate per variant and check the
+# Dry run (one seed, 21 runs, about 3 hours one after the other): choose the learning rate per variant and check the
 # number of rounds. A run chooses its round or epoch on 1 - 22 October and is scored on 23 October - 14 November.
 # Compare the column "mae" in the first table of scripts/tables.py. A difference below 0.1% is a tie: then the rate in
 # pyproject.toml (fedavg, gossip, hybrid) or in experiments/exp1.yaml (all others) stays. Otherwise take the highest
@@ -13,6 +13,8 @@ runs:
   fedavg_lr0.05:  {method: fedavg-plain, optimizer: sgd, learning-rate: 0.05}
   fedavg_lr0.15:  {method: fedavg-plain, optimizer: sgd, learning-rate: 0.15}
   fedavg_lr0.5:   {method: fedavg-plain, optimizer: sgd, learning-rate: 0.5}
+  # The rate of pyproject.toml with more rounds: does the model still get better after round 600?
+  fedavg_rounds900: {method: fedavg-plain, optimizer: sgd, learning-rate: 0.05, num-server-rounds: 900}
   local_lr0.0001: {method: local, learning-rate: 0.0001}
   local_lr0.0003: {method: local, learning-rate: 0.0003}
   local_lr0.001:  {method: local, learning-rate: 0.001}
@@ -20,11 +22,14 @@ runs:
   centralised_lr0.0003: {method: centralised, learning-rate: 0.0003}
   centralised_lr0.001:  {method: centralised, learning-rate: 0.001}
   # fine-tuning starts from the FedAvg run with the rate of pyproject.toml
-  tune_all_lr0.00003:   {method: finetune, finetune-layers: all, shared-model: fedavg_lr0.05, learning-rate: 0.00003}
-  tune_all_lr0.0001:    {method: finetune, finetune-layers: all, shared-model: fedavg_lr0.05, learning-rate: 0.0001}
-  tune_all_lr0.0003:    {method: finetune, finetune-layers: all, shared-model: fedavg_lr0.05, learning-rate: 0.0003}
-  tune_all_lr0.001:     {method: finetune, finetune-layers: all, shared-model: fedavg_lr0.05, learning-rate: 0.001}
+  tune_all_lr0.00001: {method: finetune, finetune-layers: all, shared-model: fedavg_lr0.05, learning-rate: 0.00001}
+  tune_all_lr0.00003: {method: finetune, finetune-layers: all, shared-model: fedavg_lr0.05, learning-rate: 0.00003}
+  tune_all_lr0.0001: {method: finetune, finetune-layers: all, shared-model: fedavg_lr0.05, learning-rate: 0.0001}
+  tune_all_lr0.0003: {method: finetune, finetune-layers: all, shared-model: fedavg_lr0.05, learning-rate: 0.0003}
+  tune_all_lr0.001: {method: finetune, finetune-layers: all, shared-model: fedavg_lr0.05, learning-rate: 0.001}
+  tune_output_lr0.00003:
+    {method: finetune, finetune-layers: output, shared-model: fedavg_lr0.05, learning-rate: 0.00003}
   tune_output_lr0.0001: {method: finetune, finetune-layers: output, shared-model: fedavg_lr0.05, learning-rate: 0.0001}
   tune_output_lr0.0003: {method: finetune, finetune-layers: output, shared-model: fedavg_lr0.05, learning-rate: 0.0003}
-  tune_output_lr0.001:  {method: finetune, finetune-layers: output, shared-model: fedavg_lr0.05, learning-rate: 0.001}
-  tune_output_lr0.003:  {method: finetune, finetune-layers: output, shared-model: fedavg_lr0.05, learning-rate: 0.003}
+  tune_output_lr0.001: {method: finetune, finetune-layers: output, shared-model: fedavg_lr0.05, learning-rate: 0.001}
+  tune_output_lr0.003: {method: finetune, finetune-layers: output, shared-model: fedavg_lr0.05, learning-rate: 0.003}
