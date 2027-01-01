@@ -80,7 +80,8 @@ services:
   dashboard:
     image: netload-web
     pull_policy: never
-    command: ["streamlit", "run", "dashboard.py", "--server.port", "8501", "--browser.gatherUsageStats", "false"]
+    command: >-
+      streamlit run dashboard.py --server.port 8501 --client.toolbarMode minimal --browser.gatherUsageStats false
     environment: {API_URL: "http://api:8080", OWN_FOLDER: /own}
     ports: ["127.0.0.1:8501:8501"]             # only for this PC: the page shows the readings of household 41
     volumes: ["./out/41:/own:ro"]

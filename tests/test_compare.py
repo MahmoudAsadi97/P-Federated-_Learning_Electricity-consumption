@@ -273,3 +273,26 @@ def test_the_success_criteria_by_hand(monkeypatch):
     assert "differ by 10.00%" in two and "-51.50%" in three and "-35.33%" in learned     # against 4 and against 3
     assert "better than local-only for 40%" in four      # 2 of 5 are below 1
     assert "-3.00%, better for 80%" in six               # against the shared model: 4 of 5 are below 2
+
+
+def test_the_raspberry_pi_criterion_by_hand(monkeypatch):
+    monkeypatch.syspath_prepend(ROOT / "scripts")
+    from check_pis import check_pis
+    rounds = pd.DataFrame({"round": range(6), "trained": [0, 7, 7, 7, 7, 7], "scored": 7, "seconds": 50.0})
+    log = pd.DataFrame({"run": [1] + [2] * 11,                                             # run 1 is an older one
+                        "message": ["002_train", "000_query"] + ["001_evaluate", "002_train"] * 5,
+                        "seconds": [99, 0] + [1, 4] * 5, "memory-mb": [2000] + [600] * 11})
+    good = check_pis(rounds, 7, {"pi-1": log, "pi-2": log})
+    assert list(good) == ["5 of 5 rounds with all 7 clients, 5 needed", "slowest round 50 s, limit 180",
+                          "pi-1: trained 5 times, 4.0 s each", "pi-1: highest memory 600 MB, limit 953",
+                          "pi-2: trained 5 times, 4.0 s each", "pi-2: highest memory 600 MB, limit 953"]
+    assert all(good.values())
+    late, slow = rounds.assign(trained=[0, 7, 7, 6, 7, 7]), rounds.assign(seconds=[50, 50, 50, 180, 50, 50])
+    for what, table, one, two in (("4 of 5 rounds", late, log, log), ("slowest round 180 s", slow, log, log),
+                                  ("4 of 4 rounds", rounds[:5], log[:-2], log[:-2]),
+                                  ("pi-2: no log", rounds, log, None),
+                                  ("pi-2: trained 4 times", rounds, log, log[:-2]),
+                                  ("pi-2: highest memory 953", rounds, log, log.replace(600, 953))):
+        facts = check_pis(table, 7, {"pi-1": one, "pi-2": two})
+        wrong = [sentence for sentence, fine in facts.items() if not fine]
+        assert len(wrong) == 1 and wrong[0].startswith(what), (what, wrong)

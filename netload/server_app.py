@@ -38,7 +38,7 @@ def main(grid: Grid, context: Context) -> None:
         if (folder / "owner.txt").read_text() != str(context.run_id):
             raise RuntimeError("a newer run uses this folder")
 
-    best = {"val-loss": float("inf")}
+    best = {"scored": 0, "val-loss": float("inf")}
     for server_round in range(settings["num-server-rounds"] + 1):
         start, to_train, trained, train_metrics = time.time(), [], [], {}
         if server_round > 0:                           # round 0 only scores the start, the smoothed median
@@ -61,7 +61,8 @@ def main(grid: Grid, context: Context) -> None:
         if not math.isfinite(row["val-loss"]):         # training exploded: the best round before this one counts
             print("the validation loss is not a number any more: stop here, try a lower learning rate", flush=True)
             break
-        if row["val-loss"] < best["val-loss"]:
+        # A demo goes on without a lost client, but a mean over fewer households cannot be compared with the others.
+        if (-row["scored"], row["val-loss"]) < (-best["scored"], best["val-loss"]):     # most clients, then lowest loss
             best, best_arrays = row, arrays
 
     messages = strategy.configure_evaluate(best["round"], best_arrays, ConfigRecord({"split": score}), grid)

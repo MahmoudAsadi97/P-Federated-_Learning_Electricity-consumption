@@ -57,11 +57,11 @@ def test_a_container_has_only_its_own_file_and_the_app(demo):
 
 
 @pytest.mark.docker
-def test_the_dashboard_shows_both_views(demo):
+def test_the_dashboard_shows_the_run_and_one_household(demo):
     script = ("from streamlit.testing.v1 import AppTest; page = AppTest.from_file('dashboard.py').run(timeout=60); "
-              "print(len(page.exception), len(page.get('plotly_chart')), [box.label for box in page.selectbox])")
+              "print(len(page.exception), [box.value for box in page.metric][:3], page.selectbox[-1].label)")
     answer = compose("exec", "dashboard", "python", "-c", script)[1]
-    assert "0 2 ['Experiment', 'Day']" in answer.splitlines(), answer      # the losses per round, and one day
+    assert "0 ['finished', '3 of 3', '5 of 5'] Day" in answer.splitlines(), answer
 
 
 @pytest.mark.docker

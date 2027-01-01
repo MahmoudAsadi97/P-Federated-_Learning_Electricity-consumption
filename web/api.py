@@ -18,14 +18,19 @@ def rows(frame):
 
 
 def run_folders():
-    """Return results/<experiment>/<run> of every run that the runner has started."""
-    return sorted(path.parent for path in RESULTS.glob("*/*/settings.json"))
+    """Return {folder: experiment} of every run that the runner has started, the newest run first.
+
+    The name of an experiment is its path in results/, for example "demo", "exp1" or "rehearsal/exp1".
+    """
+    files = [*RESULTS.glob("*/*/settings.json"), *RESULTS.glob("*/*/*/settings.json")]
+    files.sort(key=lambda file: file.stat().st_mtime, reverse=True)
+    return {file.parent: file.parents[1].relative_to(RESULTS).as_posix() for file in files}
 
 
 def collect(name, experiment):
     """Put one CSV file of all runs of an experiment below each other, with the name of the run."""
-    tables = [pd.read_csv(folder / name).assign(run=folder.name) for folder in run_folders()
-              if folder.parent.name == experiment and (folder / name).exists()]
+    tables = [pd.read_csv(folder / name).assign(run=folder.name) for folder, its_experiment in run_folders().items()
+              if its_experiment == experiment and (folder / name).exists()]
     return rows(pd.concat(tables)) if tables else []
 
 
@@ -37,19 +42,20 @@ def households():
 
 @app.get("/runs")
 def runs():
-    """Is a run running, finished or failed, and in which round is it?"""
+    """Is a run running, finished or failed, in which round is it, and which days gave its scores?"""
     answer = []
-    for folder in run_folders():
+    for folder, experiment in run_folders().items():
         settings, log = json.loads((folder / "settings.json").read_text()), folder / "rounds.csv"
+        state, scored_days = "running", None
         if (folder / "DONE").exists():
-            state = "finished"
+            state, scored_days = "finished", json.loads((folder / "results.json").read_text())["split"]
         elif (folder / "FAILED").exists():
             state = "failed"
-        else:
-            state = "running"
-        answer.append({"experiment": folder.parent.name, "run": folder.name, "method": settings["method"],
-                       "seed": settings["seed"], "state": state,
-                       "round": len(log.read_text().splitlines()) - 2 if log.exists() else None})    # names, round 0
+        with_rounds = settings["method"] in ("fedavg", "fedavg-plain", "gossip", "hybrid")
+        answer.append({"experiment": experiment, "run": folder.name, "method": settings["method"],
+                       "seed": settings["seed"], "clients": settings["clients"], "state": state,
+                       "round": len(log.read_text().splitlines()) - 2 if log.exists() else None,     # names, round 0
+                       "rounds": settings["num-server-rounds"] if with_rounds else None, "scored days": scored_days})
     return answer
 
 
@@ -68,5 +74,7 @@ def scores(experiment: str = "demo"):
 @app.get("/table")
 def table(experiment: str = "demo", name: Literal["overall", "mae_per_type"] = "overall"):
     """A table of scripts/tables.py: all variants and the naive forecasts, for all households or per type."""
-    files = [file for file in RESULTS.glob(f"*/tables/{name}.csv") if file.parts[-3] == experiment]
-    return rows(pd.read_csv(files[0])) if files else []
+    if experiment not in run_folders().values():          # so nobody can ask for a file outside results/
+        return []
+    file = RESULTS / experiment / "tables" / f"{name}.csv"
+    return rows(pd.read_csv(file)) if file.exists() else []

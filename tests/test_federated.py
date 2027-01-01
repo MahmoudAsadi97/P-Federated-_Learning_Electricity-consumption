@@ -126,6 +126,24 @@ def test_a_failed_client_stops_an_experiment_but_not_a_demo(settings, failure):
     assert len(run_server({**settings, "demo": True}, seed=1, **failure)) == 3 and done.exists()
 
 
+def test_a_round_without_all_clients_is_never_the_best_one(settings, monkeypatch):
+    """Without the household with the highest loss the mean loss falls, also when the model learns nothing."""
+    settings, folder = {**settings, "demo": True, "learning-rate": 1e-9}, Path(settings["results-dir"])
+    run_server(settings, seed=1)
+    hardest = pd.read_csv(folder / "households.csv").set_index("household").loss.idxmax()
+    files = [Path(file).stem for file in household_files("federation", settings["data-dir"])]
+    everybody, questions = FakeGrid.get_node_ids, iter(range(99))
+
+    def connected(grid):                                 # questions 2 and 3: the training and the scoring of round 1
+        lost = next(questions) in (2, 3)
+        return [node for node in everybody(grid) if not (lost and files[grid.partition[node]] == str(hardest))]
+
+    monkeypatch.setattr(FakeGrid, "get_node_ids", connected)
+    rounds = run_server(settings, seed=1)
+    assert pd.read_csv(folder / "rounds.csv").scored.tolist() == [8, 7, 8] and rounds[1] < min(rounds[0], rounds[2])
+    assert json.loads((folder / "results.json").read_text())["best"]["round"] != 1
+
+
 def test_an_error_during_training_is_not_hidden(settings, monkeypatch):
     monkeypatch.setattr(client_app, "train", lambda *_: 1 / 0)
     with pytest.raises(RuntimeError, match="8 of 8 clients failed"):

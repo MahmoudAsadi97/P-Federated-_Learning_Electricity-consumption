@@ -175,7 +175,7 @@ def main():
             now = "finished" if run(settings) else "FAILED, read log.txt in"
         if now != "finished":
             problems += 1
-            flower_failed |= now.startswith("FAILED") and settings["method"] == "fedavg"
+            flower_failed |= now.startswith("FAILED") and settings["method"] == "fedavg" and not settings["demo"]
             print(f"{name}: {now} {folder}", flush=True)
             continue
         summary = json.loads((folder / "results.json").read_text())

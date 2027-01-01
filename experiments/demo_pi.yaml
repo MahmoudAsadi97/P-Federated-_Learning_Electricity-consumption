@@ -6,5 +6,6 @@ settings:
   clients: 7               # 6 with one Raspberry Pi
   num-server-rounds: 5
   round-timeout: 80        # once for training and once for scoring: a round stays under 3 minutes
+  #shared-model: ../exp1/fedavg       # the same as in demo.yaml
 runs:
   containers_and_pis: {}

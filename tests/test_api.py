@@ -1,5 +1,7 @@
 """The API and its rule: no path answers with 8 or more readings in a row."""
 import json
+import os
+import shutil
 
 import pandas as pd
 import pytest
@@ -47,8 +49,26 @@ def test_no_answer_contains_readings(client, settings):
 def test_the_status_of_a_run(client, tmp_path):
     folder = tmp_path / "results/demo/containers_s1"
     assert client.get("/runs").json() == [{"experiment": "demo", "run": "containers_s1", "method": "fedavg", "seed": 1,
-                                           "state": "finished", "round": 2}]
+                                           "clients": 8, "state": "finished", "round": 2, "rounds": 2,
+                                           "scored days": "report"}]
     (folder / "DONE").unlink()
     assert client.get("/runs").json()[0]["state"] == "running"
     (folder / "FAILED").touch()
     assert client.get("/runs").json()[0]["state"] == "failed"
+
+
+def test_the_newest_run_comes_first_and_a_rehearsal_is_found(client, tmp_path):
+    results = tmp_path / "results"
+    shutil.copytree(results / "demo", results / "rehearsal/exp1")
+    for folder, seconds in (("demo", 2000), ("rehearsal/exp1", 1000)):                 # the demo started later
+        os.utime(results / folder / "containers_s1/settings.json", (seconds, seconds))
+    assert [run["experiment"] for run in client.get("/runs").json()] == ["demo", "rehearsal/exp1"]
+    for path in ("/rounds", "/scores", "/table"):
+        assert client.get(path, params={"experiment": "rehearsal/exp1"}).json() == client.get(path).json() != [], path
+
+
+def test_nobody_can_ask_for_a_table_outside_the_results(client, tmp_path):
+    (tmp_path / "private/tables").mkdir(parents=True)
+    (tmp_path / "private/tables/overall.csv").write_text("secret\n1\n")
+    for experiment in ("../private", str(tmp_path / "private"), "demo/../../private"):
+        assert client.get("/table", params={"experiment": experiment}).json() == [], experiment
