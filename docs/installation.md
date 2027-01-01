@@ -85,10 +85,10 @@ type the one of the demo day, or connect the board to the router with a cable.
 
 **The addresses.** In this example the PC is 192.168.1.20 and the board is 192.168.1.31.
 
-- The PC: type `hostname -I` and take the first one; the others, such as 172.17.0.1, belong to Docker. On Windows, type
-  `ipconfig` in PowerShell and take the IPv4 address of your Wi-Fi or cable.
-- The board: type `hostname -I` on the board itself, with a screen and a keyboard, or look in the list of devices of your
-  router or phone.
+- The board: look in the list of devices of your router or phone, or type `hostname -I` on the board itself, with a screen and
+  a keyboard. `ping -4 pi1.local` on the PC (on Windows in PowerShell) often shows it too.
+- The PC: type `hostname -I` and take the address that begins like the one of the board; the others, such as 172.17.0.1, belong
+  to Docker. On Windows, type `ipconfig` in PowerShell and take the IPv4 address of your Wi-Fi or cable.
 
 **On the PC**, in the project folder. The first time, answer `yes`; then type the password of the board:
 
@@ -142,7 +142,7 @@ can also work with certificates and a list of known clients, but that is outside
 
 | Message | Cause | What to do |
 |---|---|---|
-| `permission denied while trying to connect to the docker API` | you are not in the group `docker` yet | log out and in again |
+| `permission denied while trying to connect to the docker API` | you are not in the group `docker` yet | log out and in again; on Windows `wsl --shutdown` in PowerShell, then start Docker Desktop again |
 | `The command 'docker' could not be found in this WSL 2 distro` | on Windows: Docker Desktop is not running | start it from the Start menu and wait until it is ready |
 | `bind source path does not exist: …/households/982.npz` | the household files are not there | step 3 again, from `python -m netload.ingest` |
 | `failed to bind host port 0.0.0.0:8000/tcp: address already in use` (or 8080, 8501) | another program uses this port | `sudo ss -ltnp` shows which one: stop it |

@@ -89,7 +89,7 @@ A demo goes on with the clients that are left. These cases were tested on purpos
 | The mean error jumps in such a round | The mean is over fewer households: the lost one had a high or a low error | Nothing. The demo never chooses such a round as the best one |
 | State "failed" | The run has stopped, for example because the server started again | Start the run again. The clients come back by themselves within a minute. The last lines of `results/demo/containers_s1/log.txt` say what happened (with Raspberry Pis: `results/demo_pi/containers_and_pis_s1/log.txt`). The terminal writes `/demo/` before this path: that is the folder in the container |
 | "State of the run: failed." before the first round | A client was missing at the start. The server waits one minute for it | Start this client, then the run |
-| State "running", but no new round for some minutes | The demo was stopped by hand during this run, and nobody could write down that it failed | Nothing. The state changes when you start this run again |
+| State "running", but no new round for more than 3 minutes | The demo was stopped by hand during this run, and nobody could write down that it failed | Nothing. The state changes when you start this run again |
 | "No answer from the API" | The container of the API has stopped | `docker compose start api` |
 
 ## For programmers

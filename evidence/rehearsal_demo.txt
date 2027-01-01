@@ -1,6 +1,7 @@
 Rehearsal of the demo: a fresh computer, 5 containers, 2 emulated Raspberry Pis, and accidents on purpose
-date:     1 January 2027, 04:34 to 04:56 (Brussels). The times below are UTC, one hour earlier
-code:     commit a115c9d, branch starter
+date:     1 January 2027, 04:20 to 06:03 (Brussels). The times below are UTC, one hour earlier
+code:     branch starter, commit a115c9d; the clone of step 3 came from GitHub (commit 0f77109, the same code for the data);
+          part 9: commit af860d1 and the corrected script of the boards; part 10: commit d8450d5
 machine:  Linux, 4 processor cores, 16 GB of memory. On it, as containers:
           - the PC: a fresh Ubuntu 24.04 with its own Docker 29.1.3 (Ubuntu's package), without internet during the demo
           - pi-1 and pi-2: an emulated Cortex-A72, the processor of a Raspberry Pi 4. pi-1 has Debian 13 and Python 3.13,
@@ -9,7 +10,8 @@ run by:   an AI assistant (Claude Code) on a Linux machine in the cloud; the aut
 data:     the 7 demo households, test period closed. The rounds are compared on 1 to 22 October 2024 (val-loss, val-mae-kw),
           the score at the end ("mean MAE") is on 23 October to 14 November 2024
 start:    an untrained model, which is the smoothed median. So the losses hardly change in 3 or 5 rounds
-commands: those of docs/installation.md; the two Docker images were made before, with PyTorch's CPU version from another source
+commands: those of docs/installation.md, but step 4 without --build: the two Docker images were made before, outside the fresh
+          PC, with PyTorch's CPU version from another source. The files went to the boards with docker cp
 
 This is a rehearsal and NOT the proof of success criterion 8: that needs two real Raspberry Pis.
 
@@ -155,10 +157,36 @@ After the commands of the manual the PC has no image and no container of the pro
 on the PC and on the board.
 
 
-9. The demo tests with Docker (pytest -v -m docker), on a fresh copy of the project
-commit a115c9d
+9. Tests after an independent check of this phase (05:13 to 05:54, Brussels)
+One board (clients: 6 in experiments/demo_pi.yaml), with Docker 29.10.2
+  5 containers, 3 rounds:                      containers_s1: finished, mean MAE 0.5141 kW, best round 3 of 3, 102 s
+  with pi-1, 5 rounds:                         containers_and_pis_s1: finished, mean MAE 0.4859 kW, best round 3 of 5, 351 s
+  pi-1 is still connected, 3 rounds:           containers_s1: finished, mean MAE 0.4859 kW, best round 3 of 3, 229 s
+  In the last run all 6 clients answered, although experiments/demo.yaml asks for 5.
+Memory of all containers of the demo together, every 2 seconds during a run of 3 rounds with 5 containers and one board
+  at most 3197 MiB (3.35 GB), of which the five clients 2353 MiB
+The ssh, scp and curl lines of the manual, between two Ubuntu 24.04 systems in one network
+  ssh ... mkdir, scp of the script and the household file, curl to port 8000: all work
+  scp -rp of the folder of a board to the PC: 28 files, all equal and with the same times; a second copy over the first works
+  The line that sets the clock of a board arrives there with the right second. A container may not set a clock: not tested
+A board with a wrong clock (the same script, with Flower's real server). +3 is 3 seconds ahead of the PC
+     +0 seconds: connected
+     +3 seconds: connected
+     +8 seconds: refused, again and again: SuperNode terminated gracefully.
+   -290 seconds: connected
+   -320 seconds: refused, again and again: SuperNode terminated gracefully.
+The check of criterion 8 (scripts/check_pis.py), which was corrected: before, it also passed with the log of an older run
+  the files of part 6: passed. A later run without new logs, a missing folder, a board that did not take part: NOT passed
+The demo stopped by hand during a run of 3 rounds with 5 containers (code of part 10)
+  Ctrl-C in the second terminal (docker compose run): the training goes on in the server, rounds 2 and 3 come, state finished
+  Ctrl-C in the first terminal (docker compose up), then docker compose down: after the next start the old run still says
+  running, until it is started again. docker compose down alone, during a run of the second terminal: state failed
+
+
+10. The demo tests with Docker (pytest -v -m docker), on a fresh copy of the project
+commit d8450d5
 tests/test_demo.py::test_only_weights_and_numbers_left_the_containers PASSED
 tests/test_demo.py::test_a_container_has_only_its_own_file_and_the_app PASSED
 tests/test_demo.py::test_the_dashboard_shows_the_run_and_one_household PASSED
 tests/test_demo.py::test_a_leaky_client_makes_the_check_fail PASSED
-4 passed, 146 deselected, 3 warnings in 212.91s (0:03:32)
+4 passed, 146 deselected, 3 warnings in 196.80s (0:03:16)

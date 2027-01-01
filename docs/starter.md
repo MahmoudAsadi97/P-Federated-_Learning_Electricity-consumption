@@ -174,6 +174,7 @@ The checks of success criteria 7 and 8 need the full environment of this page. W
 the folder of each Raspberry Pi to the PC:
 
     scp -rp pi@192.168.1.31:netload/out/1774 out/       # the address of the first board; the same for 1937
+    ssh pi@192.168.1.31 "cat /proc/device-tree/model; echo; free -m"      # model and memory: for line 2 of docs/deviations.md
     python -m netload.leak_check          # newest run: only weights and summary numbers, no readings?  It must list 7 households
     python scripts/check_pis.py           # 5 rounds in a row, under 3 minutes each, under 1 GB of memory?
     pytest -m docker                      # the demo tests, with a client that leaks on purpose (about 3 minutes)
