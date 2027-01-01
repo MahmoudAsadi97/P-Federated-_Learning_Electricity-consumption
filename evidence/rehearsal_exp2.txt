@@ -1,0 +1,143 @@
+Rehearsal of Experiment 2: local epochs and participation, seed 1
+date:     runs finished from 2026-12-31 05:03 to 2027-01-01 03:20, tables made 2027-01-01 03:24 (Brussels)
+code:     commit 086801f, branch starter
+machine:  Linux, 4 processor cores, no GPU, PyTorch 2.9.1, Flower 1.47.0
+run by:   an AI assistant (Claude Code) on a Linux machine in the cloud; the author has not repeated it yet
+data:     160 federation households; score on 23 October - 14 November 2024 (15 days); test period closed. The reference is fedavg of Experiment 1
+units:    mae, rmse and peak_error in kW; mase and r2 have no unit
+commands: python -m netload.runner experiments/exp2.yaml --rehearsal; python scripts/tables.py results/rehearsal/exp2
+
+scored on the split 'report'
+averaged over 1 seeds
+
+overall
+                           mae  median mae    rmse  median rmse    mase  median mase       r2  median r2  peak_error  median peak_error  against naive %  better than naive %  against start %  better than start %  ms per forecast
+variant                                                                                                                                                                                                                             
+part0.25               0.50136     0.39958  0.9284      0.80569 0.81241       0.7667  0.14718   0.099333       1.777              1.581          -3.3195                   85          -1.7676               70.625          0.81513
+fedavg                 0.50159     0.39821 0.92952      0.80645 0.81276      0.76774  0.14529   0.099119      1.7861             1.5887           -3.276               85.625          -1.7234                   70          0.91042
+part0.5                0.50169     0.39842 0.92942      0.80664 0.81292      0.76783  0.14537   0.098909      1.7831             1.5826          -3.2571                86.25          -1.7042               70.625          0.31942
+part0.1                0.50196      0.3992 0.92928       0.8065 0.81301      0.76891  0.14623    0.10008      1.7838             1.5867           -3.205               86.875          -1.6512                71.25          0.43952
+epochs2                0.50396     0.39633 0.93199      0.80482 0.81626      0.76963  0.14044   0.093636      1.8095             1.6144          -2.8182               84.375          -1.2583                66.25          0.41576
+epochs5                 0.5083     0.40383   0.932      0.80403 0.82355      0.78669  0.13934   0.093415      1.8175              1.606          -1.9821                 72.5          -0.4087               54.375          0.21587
+smoothed median        0.51039     0.40726 0.95328      0.81976 0.82466      0.78116  0.11478   0.061584      1.8647             1.6064          -1.5798                88.75                0                    0              NaN
+7-day median           0.51858     0.42126 0.96065      0.82476   0.838      0.79621 0.099389   0.038709      1.6099             1.3321                0                    0           1.6052                11.25              NaN
+7-day mean             0.57263     0.47789 0.91587      0.77349 0.93164      0.91105  0.15883   0.096075       1.578             1.3282           10.424                   10           12.196                 6.25              NaN
+yesterday              0.63473     0.51456  1.1297      0.93528  1.0324       1.0213  -0.3318   -0.37447      1.1113             0.9008           22.398                 8.75           24.363                8.125              NaN
+same weekday last week 0.66485     0.53895  1.1612      0.97438  1.0937       1.0334 -0.39044   -0.36414      1.3126             1.0373           28.207                1.875           30.265                1.875              NaN
+ms per forecast: FedAvg is measured while several clients compute at the same time, so it looks
+slower than the same network in another variant. Compare it in experiments/round_time.yaml.
+
+training
+             weights  minutes  lowest val-loss  best round  converged  last round  megabytes  seconds per round  megabytes to equal loss
+run                                                                                                                                     
+fedavg_s1      84000   75.835          0.70968         599        474         600      50964             6.5644                    14623
+epochs2_s1     84000    55.44          0.71129         214        142         600      15268              5.637                   4945.9
+epochs5_s1     84000   76.412          0.72015          35         33         600     3548.2              7.742                   3763.2
+part0.1_s1     84000    17.42          0.70957         598        482         600     5182.5               1.65                   1483.8
+part0.25_s1    84000   21.045          0.70949         595        481         600      12929             1.9978                   3628.8
+part0.5_s1     84000   21.886          0.70966         589        473         600      25428             2.0716                   7365.1
+Experiment 1: do not compare the minutes and the seconds per round of FedAvg with those of
+gossip and hybrid. Flower trains on all processors, the others on one. The experiment
+round_time.yaml measures all three in the same loop.
+
+cost
+             mae  best round  converged  megabytes  megabytes to equal loss
+part0.25 0.50136         595        481      12929                   3628.8
+fedavg   0.50159         599        474      50964                    14623
+part0.5  0.50169         589        473      25428                   7365.1
+part0.1  0.50196         598        482     5182.5                   1483.8
+epochs2  0.50396         214        142      15268                   4945.9
+epochs5   0.5083          35         33     3548.2                   3763.2
+
+
+mae_per_type
+group                   enkel_ZP  geen_ZP  WP_met_ZP  WP_geen_ZP  EV_met_ZP  EV_geen_ZP  WP_EV_met_ZP  WP_EV_geen_ZP
+variant                                                                                                             
+7-day mean               0.29836  0.20471    0.61752     0.54806     0.5613     0.48423        1.1868        0.68007
+7-day median              0.2714  0.18186    0.58791      0.5084    0.48099     0.38529        1.0864        0.64637
+epochs2                  0.26496  0.17914    0.57277     0.49663    0.46724      0.3679        1.0533        0.62976
+epochs5                  0.26717  0.17979     0.5744     0.50008    0.47644     0.37717        1.0577        0.63365
+fedavg                   0.26421  0.17874    0.57138      0.4954    0.46513     0.36408         1.047         0.6268
+part0.1                  0.26453  0.17897    0.57191     0.49543    0.46606     0.36322        1.0485        0.62706
+part0.25                 0.26435  0.17887    0.57127     0.49545    0.46557     0.36319        1.0461         0.6261
+part0.5                  0.26434  0.17884    0.57172     0.49542    0.46559     0.36375        1.0472        0.62668
+same weekday last week   0.36437  0.24585    0.76223     0.65224    0.63823     0.53601        1.3344        0.78553
+smoothed median          0.26617   0.1797    0.57956     0.50036    0.47432     0.37768        1.0727        0.63261
+yesterday                0.33812  0.23223    0.67821     0.62082    0.60451     0.52561        1.3118        0.76655
+
+
+rmse_per_type
+group                   enkel_ZP  geen_ZP  WP_met_ZP  WP_geen_ZP  EV_met_ZP  EV_geen_ZP  WP_EV_met_ZP  WP_EV_geen_ZP
+variant                                                                                                             
+7-day mean               0.51335  0.39166    0.94018     0.89165    0.98045     0.84843        1.6904         1.0708
+7-day median             0.52297  0.40107    0.97937     0.95059     1.0131     0.86738        1.7994         1.1512
+epochs2                   0.5173  0.39967     0.9601     0.93021    0.97461     0.80985        1.7422          1.122
+epochs5                   0.5194  0.39843    0.95585      0.9313    0.97907     0.81261        1.7407         1.1186
+fedavg                   0.51567  0.39864    0.95787     0.92837    0.97519     0.80783        1.7355          1.117
+part0.1                  0.51612  0.39834    0.95783     0.92724    0.97667     0.80593        1.7356         1.1165
+part0.25                 0.51567  0.39832     0.9567     0.92742     0.9753     0.80584        1.7328         1.1152
+part0.5                  0.51599  0.39858    0.95799     0.92816    0.97598     0.80707         1.735         1.1166
+same weekday last week   0.65877    0.505     1.2082      1.1377     1.2241      1.0927        2.1323         1.3309
+smoothed median          0.51842  0.40049    0.97247     0.94438     1.0084     0.86163        1.7866         1.1339
+yesterday                0.63679  0.49739     1.1164      1.0839     1.2186      1.0717        2.0863         1.3267
+
+
+mase_per_type
+group                   enkel_ZP  geen_ZP  WP_met_ZP  WP_geen_ZP  EV_met_ZP  EV_geen_ZP  WP_EV_met_ZP  WP_EV_geen_ZP
+variant                                                                                                             
+7-day mean               0.64859  0.90521    0.83633      1.1083    0.78648     0.99029        1.0363         1.1416
+7-day median             0.58722   0.7799    0.79555      1.0479    0.68192      0.7992       0.94791         1.0644
+epochs2                  0.57312  0.76823    0.77433      1.0253    0.66238     0.76472       0.92021         1.0418
+epochs5                  0.57775  0.77095     0.7765      1.0324    0.67442     0.78009       0.92448         1.0518
+fedavg                   0.57171  0.76617    0.77239      1.0222    0.65993     0.75874       0.91466         1.0363
+part0.1                  0.57229  0.76511    0.77328      1.0224    0.66113     0.75726       0.91603         1.0366
+part0.25                 0.57202  0.76568    0.77239      1.0222    0.66061     0.75727       0.91395         1.0352
+part0.5                  0.57198  0.76648    0.77292      1.0222    0.66057     0.75817       0.91483         1.0362
+same weekday last week   0.78297   1.1006      1.032      1.3317    0.90306      1.0904        1.1766         1.3325
+smoothed median          0.57545  0.76458    0.78417      1.0324    0.67257     0.78249       0.93589         1.0498
+yesterday                0.73641   1.0426    0.91306       1.237    0.84501      1.1002        1.1224         1.2622
+
+
+r2_per_type
+group                   enkel_ZP  geen_ZP  WP_met_ZP  WP_geen_ZP  EV_met_ZP  EV_geen_ZP  WP_EV_met_ZP  WP_EV_geen_ZP
+variant                                                                                                             
+7-day mean                 0.192 0.081606    0.30262     0.16462    0.19399   -0.019541       0.12427        0.23104
+7-day median             0.16579 0.076526    0.24434    0.057583    0.13762   -0.042471       0.02041        0.13531
+epochs2                  0.18348 0.083439    0.27544    0.095897    0.18771    0.044359      0.074999         0.1782
+epochs5                  0.17717 0.083516    0.27628    0.095888     0.1821    0.042363      0.075014        0.18238
+fedavg                   0.18822  0.08888    0.27784     0.10122    0.18871    0.048973      0.082237        0.18622
+part0.1                  0.18742 0.093628    0.27751     0.10397    0.18641    0.051734      0.082217        0.18699
+part0.25                 0.18831 0.092197    0.27901     0.10366    0.18891    0.051359      0.085083        0.18894
+part0.5                  0.18743 0.089716    0.27742     0.10161    0.18755    0.049701      0.082715        0.18681
+same weekday last week  -0.31773 -0.69824   -0.15333    -0.37409   -0.30216    -0.69976      -0.39551       -0.18266
+smoothed median          0.18023 0.093914    0.25986    0.078578    0.14588   -0.030677      0.033678        0.15682
+yesterday                -0.2708 -0.53238  -0.024238    -0.33981   -0.23109    -0.70716      -0.32759       -0.22132
+
+
+peak_error_per_type
+group                   enkel_ZP  geen_ZP  WP_met_ZP  WP_geen_ZP  EV_met_ZP  EV_geen_ZP  WP_EV_met_ZP  WP_EV_geen_ZP
+variant                                                                                                             
+7-day mean                1.0329  0.87644     1.5854      1.5793     1.5865      1.5937        2.5259         1.8442
+7-day median              1.1207  0.87481     1.5251      1.5629     1.6599      1.7308        2.6277         1.7773
+epochs2                    1.293   1.0281      1.966      1.7358     1.7967      1.7534        2.9022         2.0012
+epochs5                   1.2924   1.0276     1.9647      1.7438     1.8109      1.7874        2.9052         2.0077
+fedavg                    1.2883   1.0238     1.9567      1.7219     1.7764      1.7266         2.823         1.9724
+part0.1                   1.2866   1.0227     1.9499      1.7211     1.7759      1.7251        2.8229         1.9664
+part0.25                  1.2863   1.0219     1.9508      1.7185     1.7696      1.7171        2.7959         1.9559
+part0.5                   1.2876   1.0232     1.9548      1.7213     1.7738      1.7225        2.8127         1.9693
+same weekday last week     0.919  0.70193     1.1126      1.2442     1.5591      1.4375        2.1102         1.4165
+smoothed median           1.2728    1.018     1.9248       1.781     1.8851      1.9563        3.0093         2.0705
+yesterday                0.92955  0.73732    0.90665       0.977     1.3847      1.0721        1.7143          1.169
+
+
+fedavg_against
+                 households  mean change %  median change kW  better  equal  worse  better %  from %   to %          p
+7-day median            160         -3.276         -0.010377     137      0     23    85.625  79.353 90.226 3.0192e-19
+smoothed median         160        -1.7234        -0.0032382     112      0     48        70  62.499 76.564 7.1174e-11
+epochs2                 160       -0.47106       -0.00074218     114      0     46     71.25  63.804   77.7 3.2123e-10
+epochs5                 160        -1.3201        -0.0029196     132      0     28      82.5   75.87 87.606 3.2618e-19
+fedavg                  160              0                 0       0    160      0         0       0 2.3446          1
+part0.1                 160       -0.07341        -0.0001902      92      1     67      57.5  49.753 64.896  0.0010879
+part0.25                160       0.045007       -9.4622e-06      82      1     77     51.25  43.567 58.874    0.71479
+part0.5                 160      -0.019577       -7.6056e-05      96      1     63        60   52.26 67.271  0.0017966
+

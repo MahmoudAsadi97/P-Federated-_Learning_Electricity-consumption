@@ -15,7 +15,7 @@ from netload.config import HOUSEHOLD_LIST
 PRIMARY = "finetune_all"           # the personalised model of criteria 3, 4 and 6: fixed before the tag config-v1
 METRICS = ["mae", "rmse", "mase", "r2", "peak_error"]
 NOTES = {"overall": "ms per forecast: FedAvg is measured while several clients compute at the same time, so it looks\n"
-                    "slower than the same network in another variant.",
+                    "slower than the same network in another variant. Compare it in experiments/round_time.yaml.",
          "training": "Experiment 1: do not compare the minutes and the seconds per round of FedAvg with those of\n"
                      "gossip and hybrid. Flower trains on all processors, the others on one. The experiment\n"
                      "round_time.yaml measures all three in the same loop."}

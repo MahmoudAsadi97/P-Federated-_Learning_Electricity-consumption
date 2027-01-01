@@ -1,0 +1,43 @@
+Three proofs about the Flower app: 8 households, 3 rounds, seed 1
+date:     runs finished from 2027-01-01 03:21 to 2027-01-01 03:22, tables made 2027-01-01 03:24 (Brussels)
+code:     commit 49ff020, branch starter
+machine:  Linux, 4 processor cores, no GPU, PyTorch 2.9.1, Flower 1.47.0
+run by:   an AI assistant (Claude Code) on a Linux machine in the cloud; the author has not repeated it yet
+data:     8 federation households; test period closed
+units:    mae, rmse and peak_error in kW; mase and r2 have no unit
+commands: python -m netload.runner experiments/proofs.yaml
+
+1. The same seed gives the same losses twice (flower_first, flower_again).
+2. FedAvg in plain PyTorch gives the same losses as FedAvg in Flower (plain).
+
+val-loss per round
+        flower_first   flower_again          plain
+round                                             
+0     0.905321232975 0.905321232975 0.905321232975
+1     0.905348069966 0.905348069966 0.905348069966
+2     0.905332759023 0.905332759023 0.905332759023
+3     0.905317649245 0.905317649245 0.905317649245
+
+flower_first = flower_again in every digit: True
+largest difference between plain and flower_first: 0.0
+
+The same with 160 households and 600 rounds, seed 1: Flower (rehearsal of Experiment 1, fedavg_s1) and plain PyTorch
+(dry run, fedavg_lr0.05_s1): largest difference in the validation loss of a round 6.4e-06, best round 599 and 599
+
+3. A run with a broken household file stops without the file DONE. In a separate copy of the repository, 41.npz was
+   replaced by a line of text. Then the file was restored and the same command was started again.
+
+   $ echo "this is not a household file" > data/processed/households/41.npz
+   $ python -m netload.runner experiments/proofs.yaml
+   flower_first_s1: FAILED, read log.txt in results/proofs/flower_first_s1
+   flower_again_s1: FAILED, read log.txt in results/proofs/flower_again_s1
+   plain_s1: FAILED, read log.txt in results/proofs/plain_s1
+   A FedAvg run failed. If its log.txt shows no reason, stop Flower's background process with 'pkill -f flower-superlink' and start the same command again.
+   exit code 1, number of files DONE: 0
+   Every log.txt gives the reason: ValueError: .../households/41.npz is damaged: make it again with 'python -m netload.export'
+
+   After the file was restored, the same command:
+   flower_first_s1: finished, mean MAE 0.5696 kW, best round 3 of 3, 26 s
+   flower_again_s1: finished, mean MAE 0.5696 kW, best round 3 of 3, 28 s
+   plain_s1: finished, mean MAE 0.5696 kW, best round 3 of 3, 3 s
+   exit code 0, number of files DONE: 3

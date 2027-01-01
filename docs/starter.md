@@ -4,7 +4,7 @@ It forecasts the 96 quarter-hour values of tomorrow for one household from its l
 collecting the data of the households in one place. Data: Fluvius Open Data, quarter-hour values of 2024 for 2,400
 anonymous meters.
 
-An AI assistant wrote and tested this code on 29 December 2026, see the [AI-usage log](ai-usage.md).
+An AI assistant wrote this code on 29 December 2026, and tested and changed it until 1 January 2027, see the [AI-usage log](ai-usage.md).
 
 ## Merge this branch
 
@@ -32,6 +32,7 @@ your coach has accepted it. Then, while no run is going on (`git switch main` ta
 | `compose.yaml`, `Dockerfile`, `Dockerfile.web`, `web/` | the demo: server, 5 clients, API and dashboard | main idea |
 | `tests/` | one file per part | what each test proves; not how `fake_grid.py` and `test_demo.py` work |
 | `notebooks/03_one_sample_by_hand.ipynb`, `04_which_model.ipynb` | one sample rebuilt from the raw file; the choice of the model | line by line |
+| `notebooks/05_one_round_by_hand.ipynb`, `06_does_learning_together_help.ipynb` | three rounds of FedAvg and one of gossip in plain sums; the rehearsal of all experiments | line by line |
 | `docs/protocol.md`, `docs/deviations.md`, `evidence/` | the rules; the differences from the contract; the logs behind the results | every line |
 
 "Line by line" is what the jury can ask about. All defaults are in `[tool.flwr.app.config]` in `pyproject.toml`; an
@@ -56,21 +57,22 @@ experiment file only names what differs.
 
 Then the experiments, in this order (times on 4 CPU cores):
 
-    python -m netload.runner experiments/proofs.yaml             # same seed, same losses; Flower = plain PyTorch
+    python -m netload.runner experiments/proofs.yaml             # same seed, same losses; Flower = plain PyTorch; 1 minute
     python -m netload.runner experiments/exp1.yaml --smoke       # all variants, 8 households, 3 rounds; 2 minutes
     python -m netload.runner experiments/model_rates.yaml        # the best learning rate of each candidate; 5 minutes
     python -m netload.runner experiments/model_rates_local.yaml  # the same for local-only training; 9 minutes
     python -m netload.runner experiments/model_study.yaml        # choose the model; 13 minutes
-    python -m netload.runner experiments/dry_run.yaml            # choose the learning rates; 45 minutes
-    python -m netload.runner experiments/exp1.yaml --rehearsal   # Experiment 1 without the test period; 2.5 hours
+    python -m netload.runner experiments/dry_run.yaml            # choose the learning rates; 3 hours
+    python -m netload.runner experiments/dry_run_gossip.yaml     # the same for gossip and hybrid; 4 hours
+    python -m netload.runner experiments/exp1.yaml --rehearsal   # Experiment 1 without the test period; 4.5 hours
     python scripts/tables.py results/rehearsal/exp1              # tables and criteria; then scripts/figures.py
     python -m netload.runner experiments/recipe.yaml --rehearsal # recipe for new households, from these models; minutes
     python scripts/tables.py results/rehearsal/recipe            # its table "recipe"; the rule is in recipe.yaml
     # fix all settings, also the recipe in exp3.yaml, and commit them; then: git tag config-v1
     # only after the tag: set test-period-open = true in pyproject.toml, and commit only this line
-    python -m netload.runner experiments/exp1.yaml               # refused until the test period is open; 2.5 hours
+    python -m netload.runner experiments/exp1.yaml               # refused until the test period is open; 4.5 hours
     python -m netload.runner experiments/exp3.yaml               # new households; needs Experiment 1; minutes
-    python -m netload.runner experiments/exp2.yaml               # local epochs and participation; 3 hours
+    python -m netload.runner experiments/exp2.yaml               # local epochs and participation; 6 hours
     python -m netload.runner experiments/round_time.yaml         # seconds per round of FedAvg, gossip, hybrid; 2 minutes
 
 `exp3.yaml` and `exp2.yaml` also work with `--rehearsal`: Experiment 3 then starts from the models of the rehearsal of
@@ -78,12 +80,16 @@ Experiment 1, and the test period stays closed.
 
 ## Rules for runs
 
-- **Always use the runner.** A bare `flwr run` simulates 2 households, not 160, and has no data or results folder.
+- **Always use the runner.** A bare `flwr run` simulates 2 households, not 160, and has no data or results folder. To see
+  what is finished, add `--list` to the command. Without it, a second runner on the same file stops at once: it would
+  delete the run that is going on.
 - **Start a long run in a terminal window of its own and leave that window open.** Closing it can stop the run, and WSL 2
   can stop everything when its last window is closed. The PC must not go to sleep.
 - **A run is finished only when its folder contains `DONE`**: `flwr run` ends with exit code 0 even after an error. After
   a crash, start the same command again: finished runs are skipped. A finished run that was made with other settings, or
-  from a shared model that has changed since, is reported. If a run says FAILED, read its `log.txt`.
+  from a shared model that has changed since, is reported. If a run says FAILED, read its `log.txt`. If this log has
+  `raylet` and `timed out during startup`, the PC was too busy: Flower starts its client processes with the program Ray.
+  Close other programs and start the same command again.
 - **After a change in the code the runner does not repeat finished runs.** It only names the modules that have changed
   since. If the change matters for a run, delete the folder of that run and start the runner again.
 - **Do not change `netload/` or `experiments/` while a run is going on.** The long runs start when you stop working, so one
@@ -113,15 +119,18 @@ Experiment 1, and the test period stays closed.
   same path. Check in the new one, before its first FedAvg run: `curl http://127.0.0.1:39091/health` must fail. Did it
   happen anyway? Stop the old server and start the same command again: only the failed runs are repeated.
 
-Every run stores its scores for one split. In the final runs of Experiments 1 to 3 (`test-metrics: true`) all validation
+Every run stores its scores for one split. In the final runs of Experiments 1 and 2 (`test-metrics: true`) all validation
 days choose the round or epoch, and 15 November - 31 December gives the score. In all other runs 1 - 22 October chooses
 and 23 October - 14 November gives the score, so no score comes from the days that chose its round or epoch. The runs
-for new households (`recipe.yaml` and `exp3.yaml`) choose nothing: with `--rehearsal` or `--smoke` they are scored on
-all validation days, 1 October - 14 November.
+for new households (`recipe.yaml` and `exp3.yaml`) choose nothing: every household trains a fixed number of epochs on its
+last weeks. The final Experiment 3 has the same test days as Experiments 1 and 2. While the test period is closed these
+runs are scored on all validation days, 1 October - 14 November, and the own weeks end on 30 September.
 
-**Choosing a learning rate** (`model_rates.yaml`, `model_rates_local.yaml`, `dry_run.yaml`): compare the column `mae` in the
-first table of `scripts/tables.py`. Below 0.1% difference it is a tie, and the rate in the starter stays. The recipe for
-new households (`recipe.yaml`) follows the same rule, with the table `recipe`.
+**Choosing a learning rate** (`model_rates.yaml`, `model_rates_local.yaml`, `dry_run.yaml`, `dry_run_gossip.yaml`): compare
+the column `mae` in the first table of `scripts/tables.py`. Below 0.1% difference it is a tie, and the rate that is used
+now stays. If another one is clearly better, take it; in the two dry runs take the largest rate that is within 0.1% of the
+best. The recipe for new households (`recipe.yaml`) has its own rule, with the table `recipe`: below 0.1% difference the
+recipe in `exp3.yaml` stays. Otherwise take the first row, the recipe with the lowest mean error.
 
 ## Demo: 5 containers, API, dashboard and Raspberry Pis
 
@@ -135,7 +144,8 @@ writes only in its own folder `out/<household>/`: `messages/` (a copy of every r
 message) and `forecast.npz`. The second view of the dashboard shows this file, but only of household 41, the first
 container. For another household, start the dashboard without Docker (see below) and write `OWN_FOLDER=out/1774` before
 its command; the folder of a Raspberry Pi must be copied to the PC first. Start a run again with
-`docker compose run --rm run`.
+`docker compose run --rm run`. On a very busy PC a client can need more than the 80 seconds of `round-timeout` for an
+answer. Then it counts as lost, and a round without any answer stops the run: close other programs and start it again.
 
 The model of a demo is not trained before, so after 3 rounds its forecast is still almost the smoothed median. After
 Experiment 1, remove the `#` before `shared-model` in `experiments/demo.yaml`: the demo then starts from that model.
@@ -200,27 +210,36 @@ start")?
 - An experiment file with an unknown setting or an unknown word, such as `method: centralized`, does not start.
 - An experiment stops at the first client that fails and leaves no `DONE`. Only a demo run goes on without it.
 - Same seed: same first weights, same households in every round, same order of the training days, same order of averaging.
+  On the same computer this gives the same losses. Another type of processor can round differently: with the instructions
+  of an older processor the mean error of a FedAvg run changed by less than 0.001%.
 - The scale of a window comes from its 7 input days only; the MASE divisor from the 259 training days only.
 - Only weights and summary numbers (loss, metrics, number of days, household number) leave a client.
 
-## Four numbers to name with care in the report
+## Five numbers to name with care in the report
 
 - Do not compare the **minutes and the seconds per round** of Experiment 1: FedAvg runs through Flower on all processors,
   gossip and hybrid on one. `experiments/round_time.yaml` measures all three in the same way.
 - Megabytes are **calculated** from the size of the model and the number of transfers, not measured on the network.
+- Megabytes **until convergence** can favour a method that converges early to a worse model. So the table `cost` also has
+  the megabytes until all runs of that experiment have reached the same loss. Every experiment has its own loss: compare
+  these megabytes only inside one table.
 - The memory of a client is an **upper bound**: it adds three processes, and memory they share is counted more than once.
-- Seconds per forecast are for one day alone on the PC, as in real use. A Raspberry Pi is slower.
+- Seconds per forecast are for one day alone on the PC. For FedAvg in Experiment 1 they look higher, because several
+  clients compute at the same time: compare them only in `round_time.yaml`. A Raspberry Pi is slower.
 
-## Tested on 29 December, and not tested
+## Tested from 29 December to 1 January, and not tested
 
 Tested on Linux with 4 CPU cores and the real `raw.zip`, with versions 1.47.0 of Flower and 2.9.1 of PyTorch:
 
 - From an empty environment to the 216 household files: reading the raw file took 58 seconds; the two lists in `data/`
   came out unchanged. Experiment 1 in small (`--smoke`, 21 runs) took 95 seconds.
-- 135 tests (repeated on 30 December): 4 of them need Docker, 1 needs `raw.zip`. Mistakes that were planted on purpose
+- 146 tests (repeated on 1 January): 4 of them need Docker, 1 needs `raw.zip`. Mistakes that were planted on purpose
   make them fail (`evidence/sc1_planted_mistakes.md`).
-- Experiments 1 and 3 and the recipe as a rehearsal with 160, 40 and 16 households and 3 seeds, on training and validation
-  days only (102 runs, about 3 hours). Experiment 2 only over 15 rounds per setting.
+- All experiments as a rehearsal on 31 December and 1 January, on training and validation days only: Experiments 1 and 3
+  and the recipe with 160, 40 and 16 households and 3 seeds (111 runs), and Experiment 2 with one seed (5 runs).
+- The proofs with 8 households: the same seed gives the same losses twice, and FedAvg in plain PyTorch gives the losses of
+  Flower, also over 600 rounds with 160 households (`evidence/proofs.txt`). With a broken household file the run stops
+  without `DONE`.
 - A training process that was killed: the run is reported as FAILED within a minute and leaves no `DONE`.
 - `results/`, `.venv` or the whole project folder deleted while Flower's background process was running: later runs work.
 - The demo: rounds of 13 to 16 seconds; a stopped container cost one round of 94 seconds; a client outside Docker joined
@@ -232,10 +251,10 @@ own CPU build (that site was blocked; the test used the same version from anothe
 
 ## Open decisions
 
-1. Optimizer and learning rates of the federated training: the defaults come from trials of 29 December on the
-   validation days. Check them in the dry run, on validation days only. The model itself is chosen: the study of
-   30 December kept the MLP (`evidence/model_study.txt`).
-2. Number of rounds, and `patience` for early stopping (10 epochs).
+1. Optimizer and learning rates. The dry run, on validation days, changed the rates of FedAvg, gossip, hybrid and
+   fine-tuning (`evidence/dry_run.txt`, `evidence/dry_run_gossip.txt`). The model study of 30 December kept the MLP
+   (`evidence/model_study.txt`). Approve both, or change them before the tag `config-v1`.
+2. 600 rounds, and a `patience` of 10 epochs for early stopping. In the rehearsal the best round was 351 to 599.
 3. Start from the smoothed median, or from the 7-day median of the contract? If no training helps a household, the start
    stays its forecast.
 4. The optimizer starts fresh in every round and epoch, in all variants, so that they stay comparable.

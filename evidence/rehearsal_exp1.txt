@@ -1,0 +1,288 @@
+Rehearsal of Experiment 1: all variants, seeds 1, 2 and 3
+date:     runs finished from 2026-12-31 02:31 to 2026-12-31 04:50, tables made 2027-01-01 03:24 (Brussels)
+code:     commit 086801f, 70ef54d, 90c2ebf, branch starter
+machine:  Linux, 4 processor cores, no GPU, PyTorch 2.9.1, Flower 1.47.0
+run by:   an AI assistant (Claude Code) on a Linux machine in the cloud; the author has not repeated it yet
+repeated: local-only and centralised: the same scores as on 29 December, in every digit. FedAvg, gossip and hybrid: compared with a second program that was written separately (the loss of every round differs by less than 0.00001)
+data:     160 federation households; score on 23 October - 14 November 2024 (15 days); test period closed
+units:    mae, rmse and peak_error in kW; mase and r2 have no unit
+commands: python -m netload.runner experiments/exp1.yaml --rehearsal; python scripts/tables.py results/rehearsal/exp1
+
+scored on the split 'report'
+averaged over 3 seeds
+
+overall
+                           mae  median mae    rmse  median rmse    mase  median mase       r2  median r2  peak_error  median peak_error  against naive %  better than naive %  against start %  better than start %  ms per forecast
+variant                                                                                                                                                                                                                             
+finetune_all           0.49793     0.39875 0.91975      0.79124 0.80802      0.76308  0.16241    0.11391      1.7565             1.5795           -3.982                83.75          -2.4408               69.375          0.34611
+finetune_output        0.49886     0.39788 0.92285      0.80338 0.80909      0.76691  0.15826    0.10776      1.7561             1.5854          -3.8027               86.875          -2.2585                71.25          0.30167
+centralised            0.50168     0.39482 0.92934      0.80943 0.81106      0.77715  0.14799   0.098698      1.7852             1.5887          -3.2584                 87.5          -1.7055               71.875          0.53656
+fedavg                 0.50195     0.39822 0.93015      0.80681 0.81332      0.76933   0.1444   0.099866      1.7898             1.5955           -3.206                   85          -1.6523               71.875          0.69412
+hybrid_own             0.50215     0.40198 0.92817      0.80475 0.81456      0.77013  0.14638    0.10175      1.7804             1.5961          -3.1672               83.125          -1.6129               65.625           0.1802
+gossip_own             0.50233     0.40067 0.92669      0.80535  0.8149      0.77235  0.14792    0.10215      1.7821             1.5959          -3.1327                83.75          -1.5778               61.875          0.27763
+hybrid                 0.50326     0.40009 0.93014      0.80604 0.81617      0.77223  0.14185   0.097995      1.7954             1.6002          -2.9548               83.125           -1.397               66.875          0.18717
+gossip                  0.5039     0.40124 0.92991       0.8055 0.81732      0.77516  0.14157   0.097927       1.796             1.5995          -2.8313                81.25          -1.2716               63.125           0.2394
+local                  0.50882     0.40753 0.93946      0.80628  0.8224      0.78466  0.13823   0.089755      1.8218             1.5898          -1.8814                78.75          -0.3064                48.75          0.25318
+smoothed median        0.51039     0.40726 0.95328      0.81976 0.82466      0.78116  0.11478   0.061584      1.8647             1.6064          -1.5798                88.75                0                    0              NaN
+7-day median           0.51858     0.42126 0.96065      0.82476   0.838      0.79621 0.099389   0.038709      1.6099             1.3321                0                    0           1.6052                11.25              NaN
+7-day mean             0.57263     0.47789 0.91587      0.77349 0.93164      0.91105  0.15883   0.096075       1.578             1.3282           10.424                   10           12.196                 6.25              NaN
+yesterday              0.63473     0.51456  1.1297      0.93528  1.0324       1.0213  -0.3318   -0.37447      1.1113             0.9008           22.398                 8.75           24.363                8.125              NaN
+same weekday last week 0.66485     0.53895  1.1612      0.97438  1.0937       1.0334 -0.39044   -0.36414      1.3126             1.0373           28.207                1.875           30.265                1.875              NaN
+ms per forecast: FedAvg is measured while several clients compute at the same time, so it looks
+slower than the same network in another variant. Compare it in experiments/round_time.yaml.
+
+training
+                    weights  minutes  lowest val-loss  best round  converged  last round  megabytes  seconds per round  megabytes to equal loss
+run                                                                                                                                            
+centralised_s1        84000   2.1661          0.70706         NaN        NaN         NaN        NaN                NaN                      NaN
+centralised_s2        84000   2.1943          0.70704         NaN        NaN         NaN        NaN                NaN                      NaN
+centralised_s3        84000   2.6658          0.70692         NaN        NaN         NaN        NaN                NaN                      NaN
+fedavg_s1             84000   75.835          0.70968         599        474         600      50964             6.5644                    36342
+fedavg_s2             84000    44.84          0.70943         586        461         600      49567             4.3538                    35159
+fedavg_s3             84000   48.268           0.7105         596        444         600      47739             4.5741                    34514
+finetune_all_s1       84000     3.75              NaN         NaN        NaN         NaN        NaN                NaN                      NaN
+finetune_all_s2       84000   3.5548              NaN         NaN        NaN         NaN        NaN                NaN                      NaN
+finetune_all_s3       84000   2.8129              NaN         NaN        NaN         NaN        NaN                NaN                      NaN
+finetune_output_s1    84000   4.1038              NaN         NaN        NaN         NaN        NaN                NaN                      NaN
+finetune_output_s2    84000   4.3858              NaN         NaN        NaN         NaN        NaN                NaN                      NaN
+finetune_output_s3    84000   3.2556              NaN         NaN        NaN         NaN        NaN                NaN                      NaN
+gossip_s1             84000   62.823           0.7144         399        332         600      17848             5.5658                    17848
+gossip_s2             84000   62.656           0.7143         412        320         600      17203              5.642                    17149
+gossip_s3             84000    62.39          0.71517         351        300         600      16128             5.6105                    18870
+hybrid_s1             84000   60.089          0.71308         411        351         600      22633             5.4709                    20052
+hybrid_s2             84000    58.25          0.71301         421        342         600      22042             5.3021                    19407
+hybrid_s3             84000   58.306          0.71398         381        321         600      20698             5.2929                    19407
+local_s1              84000   2.8887              NaN         NaN        NaN         NaN        NaN                NaN                      NaN
+local_s2              84000    2.797              NaN         NaN        NaN         NaN        NaN                NaN                      NaN
+local_s3              84000   2.7969              NaN         NaN        NaN         NaN        NaN                NaN                      NaN
+Experiment 1: do not compare the minutes and the seconds per round of FedAvg with those of
+gossip and hybrid. Flower trains on all processors, the others on one. The experiment
+round_time.yaml measures all three in the same loop.
+
+cost
+           mae  best round  converged  megabytes  megabytes to equal loss
+fedavg 0.50195      593.67     459.67      49423                    35338
+hybrid 0.50326      404.33        338      21791                    19622
+gossip  0.5039      387.33     317.33      17060                    17956
+
+
+mae_per_type
+group                   enkel_ZP  geen_ZP  WP_met_ZP  WP_geen_ZP  EV_met_ZP  EV_geen_ZP  WP_EV_met_ZP  WP_EV_geen_ZP
+variant                                                                                                             
+7-day mean               0.29836  0.20471    0.61752     0.54806     0.5613     0.48423        1.1868        0.68007
+7-day median              0.2714  0.18186    0.58791      0.5084    0.48099     0.38529        1.0864        0.64637
+centralised              0.26308  0.17806    0.57319     0.49491    0.46437      0.3659        1.0496        0.62433
+fedavg                   0.26424  0.17873    0.57194     0.49546    0.46529     0.36459        1.0479        0.62749
+finetune_all             0.26402  0.17814    0.56961     0.49616    0.46432     0.36224        1.0379        0.61104
+finetune_output          0.26346  0.17843    0.57089     0.49409    0.46599     0.35981        1.0426        0.61557
+gossip                   0.26561  0.17935    0.57216     0.49805    0.46828      0.3683        1.0493         0.6301
+gossip_own               0.26531  0.17983    0.57229     0.49734    0.46795     0.36537        1.0449        0.62566
+hybrid                   0.26498  0.17914    0.57198     0.49737    0.46694     0.36731        1.0487        0.62962
+hybrid_own               0.26455  0.17939    0.57225     0.49815    0.46603     0.36521        1.0447        0.62699
+local                    0.26561   0.1804     0.5761      0.4997    0.48077     0.38002        1.0732         0.6148
+same weekday last week   0.36437  0.24585    0.76223     0.65224    0.63823     0.53601        1.3344        0.78553
+smoothed median          0.26617   0.1797    0.57956     0.50036    0.47432     0.37768        1.0727        0.63261
+yesterday                0.33812  0.23223    0.67821     0.62082    0.60451     0.52561        1.3118        0.76655
+
+
+rmse_per_type
+group                   enkel_ZP  geen_ZP  WP_met_ZP  WP_geen_ZP  EV_met_ZP  EV_geen_ZP  WP_EV_met_ZP  WP_EV_geen_ZP
+variant                                                                                                             
+7-day mean               0.51335  0.39166    0.94018     0.89165    0.98045     0.84843        1.6904         1.0708
+7-day median             0.52297  0.40107    0.97937     0.95059     1.0131     0.86738        1.7994         1.1512
+centralised              0.51412  0.39789    0.96004     0.92718    0.97244     0.81186        1.7343         1.1169
+fedavg                   0.51581  0.39889    0.95904     0.92895    0.97504     0.80884        1.7361         1.1185
+finetune_all             0.51315  0.39738    0.95265     0.92134    0.97203     0.79271        1.7227          1.086
+finetune_output          0.51345  0.39777    0.95553     0.92382    0.97663     0.79546        1.7236         1.0965
+gossip                    0.5176  0.39909    0.95488     0.93127    0.97523     0.80843        1.7338          1.119
+gossip_own               0.51652  0.39973    0.95608     0.92794    0.97255     0.80279         1.726          1.112
+hybrid                   0.51684   0.3991    0.95578     0.93119    0.97479     0.80877        1.7352         1.1194
+hybrid_own               0.51558  0.39954    0.95854      0.9302     0.9734     0.80365         1.729         1.1154
+local                    0.51173  0.40063     0.9595     0.92739     1.0016     0.84344        1.7724          1.099
+same weekday last week   0.65877    0.505     1.2082      1.1377     1.2241      1.0927        2.1323         1.3309
+smoothed median          0.51842  0.40049    0.97247     0.94438     1.0084     0.86163        1.7866         1.1339
+yesterday                0.63679  0.49739     1.1164      1.0839     1.2186      1.0717        2.0863         1.3267
+
+
+mase_per_type
+group                   enkel_ZP  geen_ZP  WP_met_ZP  WP_geen_ZP  EV_met_ZP  EV_geen_ZP  WP_EV_met_ZP  WP_EV_geen_ZP
+variant                                                                                                             
+7-day mean               0.64859  0.90521    0.83633      1.1083    0.78648     0.99029        1.0363         1.1416
+7-day median             0.58722   0.7799    0.79555      1.0479    0.68192      0.7992       0.94791         1.0644
+centralised              0.56894  0.76187    0.77447      1.0178     0.6578     0.75972       0.91605         1.0319
+fedavg                   0.57182  0.76664    0.77315      1.0224    0.65996     0.75934        0.9154         1.0378
+finetune_all              0.5714  0.76342    0.77056      1.0224    0.65873     0.75255       0.90768         1.0175
+finetune_output           0.5705  0.76495     0.7718      1.0197    0.66078     0.74762       0.91227         1.0251
+gossip                   0.57473  0.77172    0.77368       1.028    0.66387     0.76577       0.91723         1.0435
+gossip_own               0.57458  0.76998     0.7743      1.0265    0.66352     0.75996       0.91322         1.0371
+hybrid                   0.57348  0.77023    0.77345      1.0266    0.66217     0.76413       0.91672         1.0425
+hybrid_own               0.57256  0.76773    0.77393      1.0272     0.6615     0.75863       0.91371         1.0412
+local                    0.57531  0.76928    0.77994       1.029     0.6812     0.78094       0.93854          1.025
+same weekday last week   0.78297   1.1006      1.032      1.3317    0.90306      1.0904        1.1766         1.3325
+smoothed median          0.57545  0.76458    0.78417      1.0324    0.67257     0.78249       0.93589         1.0498
+yesterday                0.73641   1.0426    0.91306       1.237    0.84501      1.1002        1.1224         1.2622
+
+
+r2_per_type
+group                   enkel_ZP  geen_ZP  WP_met_ZP  WP_geen_ZP  EV_met_ZP  EV_geen_ZP  WP_EV_met_ZP  WP_EV_geen_ZP
+variant                                                                                                             
+7-day mean                 0.192 0.081606    0.30262     0.16462    0.19399   -0.019541       0.12427        0.23104
+7-day median             0.16579 0.076526    0.24434    0.057583    0.13762   -0.042471       0.02041        0.13531
+centralised              0.19312 0.098798    0.27667     0.10531     0.1922    0.043838      0.085133        0.18884
+fedavg                   0.18773 0.087973    0.27692     0.10023    0.18863    0.047646      0.081659        0.18445
+finetune_all             0.19466  0.10252     0.2866      0.1186    0.19348    0.078493      0.096921        0.22798
+finetune_output          0.19396  0.10107    0.28199     0.11271    0.18775     0.07737       0.09673        0.21447
+gossip                   0.18258 0.079328    0.27669    0.095084    0.18794    0.045151      0.083034        0.18276
+gossip_own               0.18526  0.08789    0.27822    0.099138    0.19124    0.055586      0.091771        0.19427
+hybrid                   0.18456 0.080872     0.2762    0.095205    0.18865    0.045318      0.081818        0.18216
+hybrid_own               0.18832 0.089775    0.27589    0.096458     0.1904    0.052879      0.087926         0.1894
+local                     0.1964 0.096176    0.28029     0.11363    0.15424   0.0071015      0.051538        0.20643
+same weekday last week  -0.31773 -0.69824   -0.15333    -0.37409   -0.30216    -0.69976      -0.39551       -0.18266
+smoothed median          0.18023 0.093914    0.25986    0.078578    0.14588   -0.030677      0.033678        0.15682
+yesterday                -0.2708 -0.53238  -0.024238    -0.33981   -0.23109    -0.70716      -0.32759       -0.22132
+
+
+peak_error_per_type
+group                   enkel_ZP  geen_ZP  WP_met_ZP  WP_geen_ZP  EV_met_ZP  EV_geen_ZP  WP_EV_met_ZP  WP_EV_geen_ZP
+variant                                                                                                             
+7-day mean                1.0329  0.87644     1.5854      1.5793     1.5865      1.5937        2.5259         1.8442
+7-day median              1.1207  0.87481     1.5251      1.5629     1.6599      1.7308        2.6277         1.7773
+centralised               1.2885    1.024      1.958        1.73     1.7783      1.7322        2.8025         1.9684
+fedavg                    1.2887   1.0243     1.9586      1.7252     1.7792      1.7333         2.832         1.9772
+finetune_all              1.2955   1.0076     1.9362      1.7267     1.7686      1.6935        2.7521         1.8719
+finetune_output           1.2907   1.0054     1.9204      1.6879     1.7728      1.7082        2.7547          1.909
+gossip                    1.2903   1.0273     1.9626      1.7261     1.7823      1.7411        2.8522          1.986
+gossip_own                1.2947   1.0262     1.9534      1.7163     1.7692      1.7238        2.8183         1.9551
+hybrid                    1.2905   1.0269     1.9635      1.7256     1.7823      1.7394        2.8491         1.9856
+hybrid_own                 1.292   1.0259      1.955      1.7169       1.78      1.7169        2.8055         1.9511
+local                     1.2863    1.017     1.8849       1.751     1.8728      1.8597        2.9557         1.9469
+same weekday last week     0.919  0.70193     1.1126      1.2442     1.5591      1.4375        2.1102         1.4165
+smoothed median           1.2728    1.018     1.9248       1.781     1.8851      1.9563        3.0093         2.0705
+yesterday                0.92955  0.73732    0.90665       0.977     1.3847      1.0721        1.7143          1.169
+
+
+finetune_all_against_naive
+                       group  households  mean change %  median change kW  better  equal  worse  better %  from %   to %          p  p corrected
+0             all households         160         -3.982        -0.0091901     134      0     26     83.75  77.255 88.663 1.3777e-17          NaN
+1                   enkel_ZP          20        -2.7196        -0.0067049      19      0      1        95  76.387 99.112 9.5367e-06   7.6294e-05
+2                    geen_ZP          20        -2.0488        -0.0045944      16      0      4        80  58.398 91.934  0.0063896     0.019169
+3                  WP_met_ZP          20        -3.1124         -0.019504      18      0      2        90  69.897 97.213 9.5367e-06   7.6294e-05
+4                 WP_geen_ZP          20        -2.4079         -0.014093      17      0      3        85  63.958 94.763  0.0094357     0.019169
+5                  EV_met_ZP          20        -3.4653        -0.0081087      17      0      3        85  63.958 94.763  0.0012093    0.0060463
+6                 EV_geen_ZP          20        -5.9825         -0.012304      16      0      4        80  58.398 91.934  0.0019855    0.0079422
+7               WP_EV_met_ZP          20        -4.4651         -0.040199      18      0      2        90  69.897 97.213 1.9073e-05   0.00011444
+8              WP_EV_geen_ZP          20        -5.4654        -0.0052432      13      0      7        65  43.285 81.881   0.036234     0.036234
+9             with heat pump          80        -4.0428         -0.020645      66      0     14      82.5  72.742 89.279 3.4221e-10          NaN
+10         without heat pump          80        -3.8517        -0.0066166      68      0     12        85  75.587 91.206 4.6531e-10          NaN
+11     with electric vehicle          80        -4.7538         -0.013574      64      0     16        80  69.954 87.297 3.6475e-09          NaN
+12  without electric vehicle          80        -2.6876        -0.0075474      70      0     10      87.5  78.497 93.066 2.4342e-10          NaN
+13         with solar panels          80         -3.744         -0.011812      72      0      8        90  81.489 94.845 4.0498e-12          NaN
+14      without solar panels          80        -4.3175        -0.0071781      62      0     18      77.5  67.213 85.267 4.0866e-07          NaN
+
+
+finetune_all_against_7-day-median
+                       group  households  mean change %  median change kW  better  equal  worse  better %  from %   to %          p  p corrected
+0             all households         160         -3.982        -0.0091901     134      0     26     83.75  77.255 88.663 1.3777e-17          NaN
+1                   enkel_ZP          20        -2.7196        -0.0067049      19      0      1        95  76.387 99.112 9.5367e-06   7.6294e-05
+2                    geen_ZP          20        -2.0488        -0.0045944      16      0      4        80  58.398 91.934  0.0063896     0.019169
+3                  WP_met_ZP          20        -3.1124         -0.019504      18      0      2        90  69.897 97.213 9.5367e-06   7.6294e-05
+4                 WP_geen_ZP          20        -2.4079         -0.014093      17      0      3        85  63.958 94.763  0.0094357     0.019169
+5                  EV_met_ZP          20        -3.4653        -0.0081087      17      0      3        85  63.958 94.763  0.0012093    0.0060463
+6                 EV_geen_ZP          20        -5.9825         -0.012304      16      0      4        80  58.398 91.934  0.0019855    0.0079422
+7               WP_EV_met_ZP          20        -4.4651         -0.040199      18      0      2        90  69.897 97.213 1.9073e-05   0.00011444
+8              WP_EV_geen_ZP          20        -5.4654        -0.0052432      13      0      7        65  43.285 81.881   0.036234     0.036234
+9             with heat pump          80        -4.0428         -0.020645      66      0     14      82.5  72.742 89.279 3.4221e-10          NaN
+10         without heat pump          80        -3.8517        -0.0066166      68      0     12        85  75.587 91.206 4.6531e-10          NaN
+11     with electric vehicle          80        -4.7538         -0.013574      64      0     16        80  69.954 87.297 3.6475e-09          NaN
+12  without electric vehicle          80        -2.6876        -0.0075474      70      0     10      87.5  78.497 93.066 2.4342e-10          NaN
+13         with solar panels          80         -3.744         -0.011812      72      0      8        90  81.489 94.845 4.0498e-12          NaN
+14      without solar panels          80        -4.3175        -0.0071781      62      0     18      77.5  67.213 85.267 4.0866e-07          NaN
+
+
+finetune_all_against_start
+                       group  households  mean change %  median change kW  better  equal  worse  better %  from %   to %          p  p corrected
+0             all households         160        -2.4408        -0.0032476     111      0     49    69.375  61.848 75.993 2.1424e-09          NaN
+1                   enkel_ZP          20       -0.80665        -0.0014288      14      0      6        70  48.103 85.452    0.06958      0.41748
+2                    geen_ZP          20       -0.86729       -0.00072896      13      0      7        65  43.285 81.881    0.06958      0.41748
+3                  WP_met_ZP          20        -1.7162         -0.010418      17      0      3        85  63.958 94.763 8.2016e-05   0.00065613
+4                 WP_geen_ZP          20        -0.8396        -0.0022478      12      0      8        60  38.658 78.119    0.23051      0.49237
+5                  EV_met_ZP          20        -2.1075        -0.0024968      13      0      7        65  43.285 81.881    0.14291      0.49237
+6                 EV_geen_ZP          20        -4.0875        -0.0047145      13      0      7        65  43.285 81.881    0.12309      0.49237
+7               WP_EV_met_ZP          20        -3.2447         -0.023196      17      0      3        85  63.958 94.763 0.00026131    0.0018291
+8              WP_EV_geen_ZP          20        -3.4089        -0.0038444      12      0      8        60  38.658 78.119    0.16496      0.49237
+9             with heat pump          80        -2.5319        -0.0071651      58      0     22      72.5  61.856 81.082 4.4068e-07          NaN
+10         without heat pump          80        -2.2452        -0.0021597      53      0     27     66.25  55.357 75.654  0.0010356          NaN
+11     with electric vehicle          80        -3.1989        -0.0057188      55      0     25     68.75  57.932  77.85 2.3335e-05          NaN
+12  without electric vehicle          80        -1.1701        -0.0026471      56      0     24        70  59.232 78.935 1.1662e-05          NaN
+13         with solar panels          80        -2.3779        -0.0058379      61      0     19     76.25  65.859 84.235 9.8932e-08          NaN
+14      without solar panels          80        -2.5298        -0.0021929      50      0     30      62.5  51.549 72.306   0.002178          NaN
+
+
+finetune_all_against_local
+                       group  households  mean change %  median change kW  better  equal  worse  better %  from %   to %          p  p corrected
+0             all households         160        -2.1409        -0.0027513     112      0     48        70  62.499 76.564 1.0556e-09          NaN
+1                   enkel_ZP          20       -0.59719       -0.00085278      14      0      6        70  48.103 85.452    0.08255      0.29129
+2                    geen_ZP          20        -1.2517       -0.00053874      12      0      8        60  38.658 78.119   0.058258      0.29129
+3                  WP_met_ZP          20         -1.126        -0.0044255      16      0      4        80  58.398 91.934  0.0072956     0.043774
+4                 WP_geen_ZP          20       -0.70883        6.8486e-05      10      0     10        50   29.93  70.07    0.70118      0.70118
+5                  EV_met_ZP          20        -3.4217        -0.0047795      14      0      6        70  48.103 85.452   0.058258      0.29129
+6                 EV_geen_ZP          20         -4.677        -0.0056392      16      0      4        80  58.398 91.934  0.0027122     0.018986
+7               WP_EV_met_ZP          20        -3.2885          -0.01956      18      0      2        90  69.897 97.213  3.624e-05   0.00028992
+8              WP_EV_geen_ZP          20       -0.61134        -0.0037043      12      0      8        60  38.658 78.119     0.2611       0.5222
+9             with heat pump          80        -1.7758        -0.0051045      56      0     24        70  59.232 78.935 1.0677e-05          NaN
+10         without heat pump          80        -2.9131        -0.0015071      56      0     24        70  59.232 78.935 2.0525e-05          NaN
+11     with electric vehicle          80        -2.8749        -0.0068908      60      0     20        75  64.515 83.194 4.1907e-07          NaN
+12  without electric vehicle          80       -0.91164        -0.0015071      52      0     28        65   54.08 74.545 0.00055372          NaN
+13         with solar panels          80        -2.4968        -0.0044508      62      0     18      77.5  67.213 85.267 2.4589e-07          NaN
+14      without solar panels          80        -1.6318         -0.001259      50      0     30      62.5  51.549 72.306   0.001247          NaN
+
+
+finetune_all_against_shared
+                       group  households  mean change %  median change kW  better  equal  worse  better %  from %   to %         p  p corrected
+0             all households         160        -0.8017       -0.00051671      97      9     54    60.625  52.891 67.861 0.0002276          NaN
+1                   enkel_ZP          20      -0.081051       -0.00023534      11      1      8        55  34.209  74.18   0.38023            1
+2                    geen_ZP          20       -0.33401       -0.00059635      16      1      3        80  58.398 91.934  0.031793      0.22255
+3                  WP_met_ZP          20       -0.40804        -0.0003482      12      1      7        60  38.658 78.119   0.21098            1
+4                 WP_geen_ZP          20        0.14014        0.00010478       9      1     10        45   25.82 65.791   0.89602            1
+5                  EV_met_ZP          20       -0.20835         -0.000285      11      1      8        55  34.209  74.18   0.51348            1
+6                 EV_geen_ZP          20        -0.6425       -3.5261e-05      11      3      6        55  34.209  74.18    0.2947            1
+7               WP_EV_met_ZP          20       -0.95311        -0.0072319      15      1      4        75   53.13 88.814 0.0010863      0.00869
+8              WP_EV_geen_ZP          20        -2.6205        -0.0010935      12      0      8        60  38.658 78.119    0.2611            1
+9             with heat pump          80        -1.0234         -0.001194      48      3     29        60  49.045 70.038 0.0018828          NaN
+10         without heat pump          80       -0.32392       -0.00037578      49      6     25     61.25  50.294 71.175  0.021697          NaN
+11     with electric vehicle          80        -1.1872       -0.00090377      49      5     26     61.25  50.294 71.175 0.0018653          NaN
+12  without electric vehicle          80       -0.16225        -0.0003915      48      4     28        60  49.045 70.038  0.040541          NaN
+13         with solar panels          80       -0.57483       -0.00067547      49      4     27     61.25  50.294 71.175 0.0010523          NaN
+14      without solar panels          80        -1.1216       -0.00042664      48      5     27        60  49.045 70.038  0.047303          NaN
+
+
+fedavg_against
+                 households  mean change %  median change kW  better  equal  worse  better %  from %   to %          p
+7-day median            160         -3.206        -0.0099836     136      0     24        85  78.651 89.708 1.6507e-18
+smoothed median         160        -1.6523        -0.0033199     115      0     45    71.875  64.459 78.266 1.1567e-10
+centralised             160       0.054107        0.00040442      70      0     90     43.75  36.299 51.494    0.38213
+fedavg                  160              0                 0       0    160      0         0       0 2.3446          1
+finetune_all            160        0.80818        0.00051671      54      9     97     33.75  26.881 41.381  0.0002276
+finetune_output         160        0.62025        0.00046118      55     11     94    34.375  27.459 42.023  0.0002955
+gossip                  160       -0.38562        -0.0013309     127      0     33    79.375  72.453  84.92 3.7638e-12
+gossip_own              160      -0.075714       -0.00066936     102      0     58     63.75   56.06 70.796   0.019955
+hybrid                  160        -0.2589       -0.00091172     123      0     37    76.875  69.758 82.732 4.7749e-11
+hybrid_own              160      -0.040078        -0.0002327      93      0     67    58.125  50.378 65.491    0.14807
+local                   160          -1.35        -0.0025293     107      0     53    66.875  59.262 73.697 1.2145e-05
+
+
+three_methods
+                               mae        rmse       mase         r2  peak_error
+gossip minus fedavg      0.0019431 -0.00023739  0.0039979 -0.0028343   0.0061769
+hybrid minus fedavg      0.0013029 -1.5977e-05  0.0028473 -0.0025571   0.0055395
+hybrid minus gossip     -0.0006402  0.00022142 -0.0011505 0.00027716 -0.00063742
+gossip_own minus fedavg 0.00038034  -0.0034592  0.0015806  0.0035176  -0.0076943
+hybrid_own minus fedavg 0.00020125  -0.0019869  0.0012386  0.0019766  -0.0094187
+
+
+success criteria
+2. 3 seeds differ by 0.14% (below 5%: True)
+3. mean MAE -3.98% against the 7-day median (below 0: True); better for 83.8% of the households (target 60%: True)
+   what learning adds to the smoothed median: mean MAE -2.44%, better for 69.4%
+4. better than local-only for 70% (minimum 60%: True); 95% interval 62 to 77%
+6. against the shared model: mean MAE -0.80%, better for 60.6%, Wilcoxon p = 0.000228

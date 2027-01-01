@@ -1,0 +1,19 @@
+Seconds per round of the three federated methods, one processor core each, one run after the other
+date:     runs finished from 2027-01-01 03:22 to 2027-01-01 03:24, tables made 2027-01-01 03:24 (Brussels)
+code:     commit 49ff020, branch starter
+machine:  Linux, 4 processor cores, no GPU, PyTorch 2.9.1, Flower 1.47.0
+run by:   an AI assistant (Claude Code) on a Linux machine in the cloud; the author has not repeated it yet
+data:     160 federation households, 10 rounds, seed 1; test period closed
+units:    mae, rmse and peak_error in kW; mase and r2 have no unit
+commands: python -m netload.runner experiments/round_time.yaml; python scripts/tables.py results/round_time
+
+training
+                 weights  minutes  lowest val-loss  best round  converged  last round  megabytes  seconds per round  megabytes to equal loss
+run                                                                                                                                         
+fedavg_plain_s1    84000  0.58669          0.72247          10          9          10     967.68             3.1012                   645.12
+gossip_s1          84000  0.57148          0.72251          10         10          10      537.6             3.1396                    537.6
+hybrid_s1          84000  0.57004          0.72251          10         10          10     645.12             3.1276                   645.12
+Experiment 1: do not compare the minutes and the seconds per round of FedAvg with those of
+gossip and hybrid. Flower trains on all processors, the others on one. The experiment
+round_time.yaml measures all three in the same loop.
+
