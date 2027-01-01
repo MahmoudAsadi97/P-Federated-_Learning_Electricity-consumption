@@ -1,5 +1,6 @@
 # Experiment 3: how many weeks of own data does a new household need? 40 new households, 3 seeds (24 runs, 3 minutes).
-# Own data: the last 1 to 8 weeks before 15 November. 1 week gives no training sample: that is the shared model itself.
+# Own data: the last 1 to 8 weeks before 15 November; with --rehearsal before 1 October, because then 1 October -
+# 14 November gives the score. 1 week gives no training sample: that is the shared model itself.
 seeds: [1, 2, 3]
 settings:
   method: newcomer
