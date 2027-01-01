@@ -47,6 +47,8 @@ def read_scores(experiment):
         own = folder / "households_own_model.csv"        # gossip and hybrid: every node with its own model
         if own.exists():
             tables.append(pd.read_csv(own).assign(variant=f"{variant}_own", seed=int(seed)))
+    if not tables:
+        raise FileNotFoundError(f"no runs in {experiment}: start its experiment file first")
     scores = pd.concat(tables, ignore_index=True)
     counts = scores.groupby("variant")[["seed", "household"]].nunique()
     if counts.nunique().max() > 1:

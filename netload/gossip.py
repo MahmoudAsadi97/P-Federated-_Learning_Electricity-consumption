@@ -96,8 +96,9 @@ def main(folder):
         for weights, table in ((best_shared, rows), (own, own_rows)):
             model.load_state_dict(weights)
             table.append({"split": score, **score_model(model, data)})
-    for row in own_rows:                                 # second figure: every node with its own model
-        results.add_row(folder / "households_own_model.csv", row)
+    if settings["method"] != "fedavg-plain":             # second figure: every node with its own model; after an
+        for row in own_rows:                             # average over all nodes that is the shared model again
+            results.add_row(folder / "households_own_model.csv", row)
     results.finish(folder, settings, rows, best_shared, time.time() - begin, best=best, best_own=best_own)
 
 

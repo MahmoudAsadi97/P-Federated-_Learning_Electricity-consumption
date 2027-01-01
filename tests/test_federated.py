@@ -90,6 +90,7 @@ def test_the_megabytes_and_the_seconds_of_a_round(method, models, settings):
     rounds, one_model = pd.read_csv(folder / "rounds.csv"), megabytes(new_model(settings).state_dict())
     assert rounds.megabytes.tolist() == pytest.approx([0, models * one_model, models * one_model])
     assert rounds.seconds.between(0, 600).all()
+    assert (folder / "households_own_model.csv").exists() == (method == "gossip")      # FedAvg has one model for all
     if method == "fedavg":
         assert rounds["evaluation-megabytes"].tolist() == pytest.approx([8 * one_model] * 3)           # counted apart
         assert rounds["train-seconds"][1:].between(0, 600).all()

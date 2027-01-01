@@ -30,6 +30,8 @@ def test_the_average_over_the_seeds_is_taken_per_household(tmp_path):
 
 
 def test_a_missing_run_or_seed_is_not_averaged_away(tmp_path):
+    with pytest.raises(FileNotFoundError, match="no runs in"):
+        read_scores(tmp_path)
     write_run(tmp_path, "local_s1", [1.0])
     write_run(tmp_path, "local_s2", [1.0])
     write_run(tmp_path, "fedavg_s1", [1.0])

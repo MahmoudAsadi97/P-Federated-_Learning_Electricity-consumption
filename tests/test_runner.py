@@ -93,7 +93,8 @@ def test_a_run_without_a_marker_is_not_finished(settings, monkeypatch):
     assert (folder / "log.txt").read_text() == "a reason" and (folder / "FAILED").exists()
 
 
-def test_a_failed_flower_run_says_what_to_try(monkeypatch, capsys):
+def test_a_failed_flower_run_says_what_to_try(monkeypatch, capsys, tmp_path):
+    monkeypatch.setattr(runner, "ROOT", tmp_path)        # not in the real results/, where a runner can be at work
     for file, hint in (("exp1", True), ("model_study", False)):              # the model study does not use Flower
         monkeypatch.setattr(sys, "argv", ["runner", str(ROOT / f"experiments/{file}.yaml"), "--smoke"])
         monkeypatch.setattr(runner, "run", lambda _: False)
