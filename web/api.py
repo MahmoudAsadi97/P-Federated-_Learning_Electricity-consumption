@@ -42,20 +42,21 @@ def households():
 
 @app.get("/runs")
 def runs():
-    """Is a run running, finished or failed, in which round is it, and which days gave its scores?"""
+    """Is a run running, finished or failed, in which round is it, and which round and days gave its scores?"""
     answer = []
     for folder, experiment in run_folders().items():
         settings, log = json.loads((folder / "settings.json").read_text()), folder / "rounds.csv"
-        state, scored_days = "running", None
+        state, facts = "running", {}
         if (folder / "DONE").exists():
-            state, scored_days = "finished", json.loads((folder / "results.json").read_text())["split"]
+            state, facts = "finished", json.loads((folder / "results.json").read_text())
         elif (folder / "FAILED").exists():
             state = "failed"
         with_rounds = settings["method"] in ("fedavg", "fedavg-plain", "gossip", "hybrid")
         answer.append({"experiment": experiment, "run": folder.name, "method": settings["method"],
                        "seed": settings["seed"], "clients": settings["clients"], "state": state,
                        "round": len(log.read_text().splitlines()) - 2 if log.exists() else None,     # names, round 0
-                       "rounds": settings["num-server-rounds"] if with_rounds else None, "scored days": scored_days})
+                       "rounds": settings["num-server-rounds"] if with_rounds else None,
+                       "best round": facts.get("best", {}).get("round"), "scored days": facts.get("split")})
     return answer
 
 

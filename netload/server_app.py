@@ -15,7 +15,7 @@ app = ServerApp()
 
 @app.main()
 def main(grid: Grid, context: Context) -> None:
-    """Train, keep the round with the lowest validation loss, score it per household, write the marker."""
+    """Train, keep the best round (most clients, then lowest validation loss), score it per household, store all."""
     settings = context.run_config
     choose, score = choose_and_score(settings)         # refuses to start while the test period is closed
     folder, begin = results.start(settings["results-dir"]), time.time()
@@ -62,7 +62,8 @@ def main(grid: Grid, context: Context) -> None:
             print("the validation loss is not a number any more: stop here, try a lower learning rate", flush=True)
             break
         # A demo goes on without a lost client, but a mean over fewer households cannot be compared with the others.
-        if (-row["scored"], row["val-loss"]) < (-best["scored"], best["val-loss"]):     # most clients, then lowest loss
+        lower = row["val-loss"] < best["val-loss"]
+        if row["scored"] > best["scored"] or (row["scored"] == best["scored"] and lower):
             best, best_arrays = row, arrays
 
     messages = strategy.configure_evaluate(best["round"], best_arrays, ConfigRecord({"split": score}), grid)

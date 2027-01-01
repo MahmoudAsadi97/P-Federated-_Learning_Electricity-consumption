@@ -1,0 +1,2 @@
+# Linux line endings, also in a clone on Windows: the start script of a Raspberry Pi needs them
+*.sh text eol=lf

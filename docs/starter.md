@@ -1,4 +1,4 @@
-# The starter: a first version of all the code
+# Manual of the code and the experiments
 
 It forecasts the 96 quarter-hour values of tomorrow for one household from its last 7 days and the calendar, without
 collecting the data of the households in one place. Data: Fluvius Open Data, quarter-hour values of 2024 for 2,400
@@ -139,7 +139,7 @@ recipe in `exp3.yaml` stays. Otherwise take the first row, the recipe with the l
 The [installation manual](installation.md) goes from an empty computer to the running demo and adds the Raspberry Pis. The
 [user manual](user-manual.md) explains the dashboard, and what to do when something stops. In short:
 
-    docker compose up --build             # server, 5 clients, a run of 3 rounds, API (port 8080) and dashboard (port 8501)
+    docker compose up                     # server, 5 clients, a run of 3 rounds, API (port 8080) and dashboard (port 8501)
     docker compose run --rm run experiments/demo_pi.yaml      # 5 rounds with both Raspberry Pis
     docker compose down                   # remove the containers
 
@@ -150,6 +150,11 @@ What is good to know about the code behind it:
 - A container sees only its own household file, read-only, and writes only in its own folder `out/<household>/`:
   `messages/` (a copy of every reply), `log.csv` (seconds and memory per message) and `forecast.npz`. A Raspberry Pi has the
   same folder on its own disk.
+- In the demo your PC plays two parts: it makes the household files from the public data, and it runs the server. So the demo
+  does not prove that the PC has no readings. It proves that the server, the run and the API cannot open the household files,
+  and that no message contains readings. On a real system every home would make its own file. The folder that you copy from a
+  Raspberry Pi to the PC for the checks below also holds readings, in `forecast.npz`: you make that copy yourself, the system
+  never does.
 - The view "My household" reads the folder of household 41, the first container. For another household, start the dashboard
   without Docker (see below) and write `OWN_FOLDER=out/1774` before its command; copy the folder of a Raspberry Pi to the PC
   first.
@@ -169,7 +174,7 @@ The checks of success criteria 7 and 8 need the full environment of this page. W
 the folder of each Raspberry Pi to the PC:
 
     scp -rp pi@192.168.1.31:netload/out/1774 out/       # the address of the first board; the same for 1937
-    python -m netload.leak_check          # newest run: only weights and summary numbers, no readings?
+    python -m netload.leak_check          # newest run: only weights and summary numbers, no readings?  It must list 7 households
     python scripts/check_pis.py           # 5 rounds in a row, under 3 minutes each, under 1 GB of memory?
     pytest -m docker                      # the demo tests, with a client that leaks on purpose (about 3 minutes)
 
@@ -231,8 +236,9 @@ Tested on Linux with 4 CPU cores and the real `raw.zip`, with versions 1.47.0 of
   emulated Raspberry Pi 4 (Python 3.11 and 3.13) with 5 rounds of about 50 seconds. Accidents on purpose: a client that
   stops, is killed or hangs, and a server that starts again. A client that leaks on purpose was found.
 
-Not tested: Windows, WSL 2, Docker Desktop, a real Raspberry Pi, a GPU, and the Docker image with PyTorch's own CPU build
-(that site was blocked; the test used the same version from another source).
+Not tested: Windows, WSL 2, Docker Desktop, a real Raspberry Pi, a GPU, the first build of the Docker images on a fresh
+computer, and the image with PyTorch's own CPU build (that site was blocked; the test used the same version from another
+source).
 
 ## Open decisions
 

@@ -18,9 +18,9 @@ OTHER_COLOUR = "#a9b4c0"
 LINES = {"actual": "#6b7280", "7-day median": "#c2410c", "forecast": "#257de0"}
 PER_TYPE = ["smoothed median", "local", "fedavg", "finetune_all"]       # the variants in the chart per household type
 NAIVE = ["yesterday", "same weekday last week", "7-day mean", "7-day median"]           # in the table, not in a chart
-TYPES = {"enkel_ZP": "solar", "geen_ZP": "none of these", "WP_met_ZP": "heat pump + solar", "WP_geen_ZP": "heat pump",
-         "EV_met_ZP": "EV + solar", "EV_geen_ZP": "EV", "WP_EV_met_ZP": "heat pump + EV + solar",
-         "WP_EV_geen_ZP": "heat pump + EV"}
+TYPES = {"enkel_ZP": "solar", "geen_ZP": "no heat pump, EV or solar", "WP_met_ZP": "heat pump + solar",
+         "WP_geen_ZP": "heat pump", "EV_met_ZP": "EV + solar", "EV_geen_ZP": "EV",
+         "WP_EV_met_ZP": "heat pump + EV + solar", "WP_EV_geen_ZP": "heat pump + EV"}
 MEANING = {"local": "every household trains alone", "centralised": "one model, trained on all readings together",
            "fedavg": "one shared model: a server averages the models",
            "gossip": "no server, random pairs average their models", "gossip_own": "gossip, every household's own copy",
@@ -31,7 +31,8 @@ MEANING = {"local": "every household trains alone", "centralised": "one model, t
            "part0.5": "FedAvg, 50% of the households per round", "epochs2": "FedAvg, 2 epochs at home per round",
            "epochs5": "FedAvg, 5 epochs at home per round", "smoothed median": "the start of every model, no learning",
            "weeks1": "new household: the shared model as it is"}
-MEANING |= {f"weeks{weeks}": f"the same, after training on {7 * weeks - 7} own days" for weeks in range(2, 9)}
+MEANING |= {f"weeks{weeks}": f"new household: trained further on its last {weeks} weeks" for weeks in range(2, 9)}
+MEANING |= {name: "naive forecast, no learning" for name in NAIVE}
 DAYS = {"test": "Scores on the test period, 15 November to 31 December 2024.",
         "report": "Scores on validation days, 23 October to 14 November 2024. These are not the final results.",
         "validation": "Scores on validation days, 1 October to 14 November 2024. These are not the final results."}
@@ -74,26 +75,31 @@ def show_demo(run):
     rounds = ask("/rounds", experiment=run["experiment"])
     rounds = rounds[rounds["run"] == run["run"]] if len(rounds) else rounds
     if rounds.empty:
-        st.info("The server waits for its clients.")
+        st.info(f"No round is finished yet. State of the run: {run['state']}.")
         return
     last = rounds.iloc[-1]
     answers = last[["trained", "scored"]].min() if last["round"] > 0 else last["scored"]     # round 0 has no training
+    clients = max(run["clients"], rounds["scored"].max())            # more, if another client was still connected
     boxes = st.columns(4)
     boxes[0].metric("State", run["state"])
     boxes[1].metric("Round", f"{last['round']:.0f} of {run['rounds']:.0f}")
-    boxes[2].metric("Clients that answered", f"{answers:.0f} of {run['clients']}")
+    boxes[2].metric("Clients that answered", f"{answers:.0f} of {clients}")
     boxes[3].metric("Seconds for this round", f"{last['seconds']:.0f}")
     names = {"round": "round", "trained": "clients that trained", "scored": "clients that scored",
-             "val-mae-kw": "mean error on validation days (kW)", "megabytes": "megabytes sent", "seconds": "seconds"}
-    show_table(rounds[list(names)].rename(columns=names), short=["megabytes sent", "seconds"])
+             "val-mae-kw": "mean error on 1 to 22 October (kW)", "megabytes": "megabytes for training",
+             "seconds": "seconds"}
+    show_table(rounds[list(names)].rename(columns=names), short=["megabytes for training", "seconds"])
     if rounds["scored"].nunique() > 1:
         st.caption("With fewer clients the mean is over fewer households: do not compare it with the other rounds.")
+    if run["state"] != "finished":
+        return
     scores = ask("/scores", experiment=run["experiment"])
     scores = scores[scores["run"] == run["run"]] if len(scores) else scores
-    if len(scores):                                                      # only after the last round
+    if len(scores):
         scores = scores.merge(ask("/households"), left_on="household", right_on="meter").sort_values("demo")
         scores["type"] = scores["group"].map(TYPES)
-        st.subheader("Error per client after the last round")
+        st.subheader(f"Error per client with the model of round {run['best round']:.0f}, the best one")
+        st.caption(DAYS[run["scored days"]])
         show_table(scores[["demo", "household", "type", "mae"]].rename(
             columns={"demo": "device", "mae": "mean error (kW)"}))
 
@@ -103,7 +109,7 @@ def show_training():
     """The newest run of the demo, or all runs of an experiment with the loss per round."""
     runs = ask("/runs")
     if runs.empty:
-        st.info("No run has started yet.")
+        st.info("There is no run to show.")
         return
     experiment = st.selectbox("Experiment", runs["experiment"].unique())
     runs = runs[runs["experiment"] == experiment]
@@ -147,11 +153,11 @@ def change_per_type(per_type, best):
 def show_results():
     """Every variant of one experiment against the best naive forecast, then the table with all measures."""
     runs = ask("/runs")
-    names = sorted({name for name in runs["experiment"] if not name.startswith("demo")}) if len(runs) else []
+    names = {name for name in runs["experiment"] if not name.startswith("demo")} if len(runs) else []
     if not names:
-        st.info("No experiment has started yet.")
+        st.info("There is no experiment to show.")
         return
-    experiment = st.selectbox("Results of", names)
+    experiment = st.selectbox("Results of", sorted(names, key=lambda name: ("exp" not in name, name)))
     overall, per_type = (ask("/table", experiment=experiment, name=name) for name in ("overall", "mae_per_type"))
     if overall.empty:
         st.info(f"No tables yet. Make them with: python scripts/tables.py results/{experiment}")
@@ -162,15 +168,16 @@ def show_results():
     left, right = st.columns(2)
     with left:
         st.subheader("All households")
-        st.caption(f"Left of 0 is better than the {best}, the best forecast without learning.")
+        st.caption(f"Left of 0 is better than the {best}, the best of the four naive forecasts. What is left of the "
+                   "smoothed median, the start of every model, has been learned.")
         show_chart(change_per_variant(overall, best))
     if set(PER_TYPE) <= set(per_type["variant"]):
         with right:
             st.subheader("Per type of household")
             st.caption("With or without a heat pump, an electric vehicle (EV) and solar panels.")
             show_chart(change_per_type(per_type, best))
-    overall.insert(1, "what it is", overall["variant"].map(MEANING).fillna("forecast without learning"))
-    share = f"better than {best} (%)"
+    overall.insert(1, "what it is", overall["variant"].map(MEANING).fillna(""))
+    share = "better for (% of households)"
     names = {"variant": "variant", "what it is": "what it is", "mae": "MAE (kW)", "median mae": "median MAE (kW)",
              "better than naive %": share, "rmse": "RMSE (kW)", "mase": "MASE", "r2": "R²",
              "peak_error": "peak error (kW)"}
@@ -201,7 +208,9 @@ def content_of(messages):
 def show_household():
     """Forecast against actual for one day, and the list of everything that left this household."""
     own, messages, homes = read(OWN_FOLDER / "forecast.npz"), sent_messages(), ask("/households")
-    for number in {int(message["metrics/household"]) for message in messages.values() if message}:
+    first = next(iter(messages.values()), None)
+    if first:
+        number = int(first["metrics/household"])
         kind = homes.set_index("meter")["group"].map(TYPES).get(number, "") if len(homes) else ""
         st.subheader(f"Household {number} ({kind})")
     if own:

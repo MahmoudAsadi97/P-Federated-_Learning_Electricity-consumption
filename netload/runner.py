@@ -175,6 +175,7 @@ def main():
             now = "finished" if run(settings) else "FAILED, read log.txt in"
         if now != "finished":
             problems += 1
+            # A demo runs in Docker, where the hint below does not help.
             flower_failed |= now.startswith("FAILED") and settings["method"] == "fedavg" and not settings["demo"]
             print(f"{name}: {now} {folder}", flush=True)
             continue
