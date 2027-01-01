@@ -101,7 +101,7 @@ The words in this protocol:
 | 5. FedAvg, gossip and hybrid are compared | MAE, RMSE, MASE and R² side by side, with the differences | Tables `overall` and `three_methods` of Experiment 1 |
 | 6. Effect of personalisation | Personalised against shared: difference and p-value for all households and per type | Tables of Experiment 1 |
 | 7. Readings stay on the client | Every reply of a container or a Raspberry Pi in the demo holds only weights and summary numbers, 0 readings. Messages from the server are not recorded: the server has no readings | `pytest -m docker`, `python -m netload.leak_check` |
-| 8. Real edge devices take part | Both Raspberry Pis complete 5 rounds in a row, each round takes under 3 minutes, and the memory stays under 1 GB | Log of each Raspberry Pi |
+| 8. Real edge devices take part | Both Raspberry Pis complete 5 rounds in a row, each round takes under 3 minutes, and the memory stays under 1 GB | Log of each Raspberry Pi, checked with `python scripts/check_pis.py` |
 
 ## 8. The test period
 

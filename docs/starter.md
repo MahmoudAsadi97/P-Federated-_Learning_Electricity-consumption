@@ -30,10 +30,12 @@ your coach has accepted it. Then, while no run is going on (`git switch main` ta
 | `netload/compare.py`, `scripts/tables.py`, `figures.py` | the statistics; every table and figure of the report | each number |
 | `netload/recorder.py`, `leak_check.py` | containers and Raspberry Pis: a copy of every reply, and the data-locality test | line by line, except the memory part |
 | `compose.yaml`, `Dockerfile`, `Dockerfile.web`, `web/` | the demo: server, 5 clients, API and dashboard | main idea |
+| `scripts/pi_client.sh`, `check_pis.py` | the client of a Raspberry Pi; the check of success criterion 8 | line by line |
 | `tests/` | one file per part | what each test proves; not how `fake_grid.py` and `test_demo.py` work |
 | `notebooks/03_one_sample_by_hand.ipynb`, `04_which_model.ipynb` | one sample rebuilt from the raw file; the choice of the model | line by line |
 | `notebooks/05_one_round_by_hand.ipynb`, `06_does_learning_together_help.ipynb` | three rounds of FedAvg and one of gossip in plain sums; the rehearsal of all experiments | line by line |
 | `docs/protocol.md`, `docs/deviations.md`, `evidence/` | the rules; the differences from the contract; the logs behind the results | every line |
+| `docs/installation.md`, `docs/user-manual.md` | from an empty computer to the running demo; how to use the dashboard | follow them once yourself |
 
 "Line by line" is what the jury can ask about. All defaults are in `[tool.flwr.app.config]` in `pyproject.toml`; an
 experiment file only names what differs.
@@ -134,21 +136,28 @@ recipe in `exp3.yaml` stays. Otherwise take the first row, the recipe with the l
 
 ## Demo: 5 containers, API, dashboard and Raspberry Pis
 
-    docker compose up --build             # first the steps above, up to netload.export; stop with Ctrl-C
+The [installation manual](installation.md) goes from an empty computer to the running demo and adds the Raspberry Pis. The
+[user manual](user-manual.md) explains the dashboard, and what to do when something stops. In short:
+
+    docker compose up --build             # server, 5 clients, a run of 3 rounds, API (port 8080) and dashboard (port 8501)
+    docker compose run --rm run experiments/demo_pi.yaml      # 5 rounds with both Raspberry Pis
     docker compose down                   # remove the containers
 
-This starts the server, 5 clients, the run in `experiments/demo.yaml` (3 rounds), the API (http://localhost:8080/docs)
-and the dashboard (http://localhost:8501). The clients run the same code and files as the simulation; Flower sends them
-the code. Container 1 to 5 are the demo households of `data/households.csv`; each sees only its own file, read-only, and
-writes only in its own folder `out/<household>/`: `messages/` (a copy of every reply), `log.csv` (seconds and memory per
-message) and `forecast.npz`. The second view of the dashboard shows this file, but only of household 41, the first
-container. For another household, start the dashboard without Docker (see below) and write `OWN_FOLDER=out/1774` before
-its command; the folder of a Raspberry Pi must be copied to the PC first. Start a run again with
-`docker compose run --rm run`. On a very busy PC a client can need more than the 80 seconds of `round-timeout` for an
-answer. Then it counts as lost, and a round without any answer stops the run: close other programs and start it again.
+What is good to know about the code behind it:
 
-The model of a demo is not trained before, so after 3 rounds its forecast is still almost the smoothed median. After
-Experiment 1, remove the `#` before `shared-model` in `experiments/demo.yaml`: the demo then starts from that model.
+- The clients run the same code and files as the simulation; Flower sends them the code. Container 1 to 5 and the two
+  Raspberry Pis are the demo households of `data/households.csv`.
+- A container sees only its own household file, read-only, and writes only in its own folder `out/<household>/`:
+  `messages/` (a copy of every reply), `log.csv` (seconds and memory per message) and `forecast.npz`. A Raspberry Pi has the
+  same folder on its own disk.
+- The view "My household" reads the folder of household 41, the first container. For another household, start the dashboard
+  without Docker (see below) and write `OWN_FOLDER=out/1774` before its command; copy the folder of a Raspberry Pi to the PC
+  first.
+- A demo goes on when a client is lost, an experiment stops. The best round of a demo is the one with the lowest validation
+  loss among the rounds that the most clients have scored: a mean over fewer households cannot be compared.
+- The server waits 80 seconds (`round-timeout`) for a lost client, once for training and once for scoring. On a very busy PC
+  a healthy client can also need more. A round without any answer stops the run: close other programs and start it again.
+- The files in `out/` and `results/demo/` belong to the containers: delete them with `sudo rm -r`.
 
 API and dashboard also work without Docker, in an environment of their own (`uv venv web/.venv`, then
 `uv pip install --python web/.venv/bin/python -r web/requirements.txt`), each in its own terminal:
@@ -156,42 +165,18 @@ API and dashboard also work without Docker, in an environment of their own (`uv 
     web/.venv/bin/uvicorn --app-dir web api:app --port 8080
     web/.venv/bin/streamlit run web/dashboard.py
 
-The data-locality test:
+The checks of success criteria 7 and 8 need the full environment of this page. Wait until the run is finished, then copy
+the folder of each Raspberry Pi to the PC:
 
+    scp -rp pi@192.168.1.31:netload/out/1774 out/       # the address of the first board; the same for 1937
     python -m netload.leak_check          # newest run: only weights and summary numbers, no readings?
+    python scripts/check_pis.py           # 5 rounds in a row, under 3 minutes each, under 1 GB of memory?
     pytest -m docker                      # the demo tests, with a client that leaks on purpose (about 3 minutes)
 
-The check looks for 8 or more copied readings in a row, at any scale or sign, and for a single reading that is sent
+The leak check looks for 8 or more copied readings in a row, at any scale or sign, and for a single reading that is sent
 unchanged in place of a number. It skips 8 readings with fewer than 4 different values, because such a flat piece proves
 nothing. So it does not find readings of hours in which the load hardly changes: household 695 has 52 of them in a row.
-It also does not find a single reading that was scaled, nor reordered or otherwise changed readings. The files in `out/`
-and `results/demo/` belong to the containers: delete them with `sudo rm -r`.
-
-**Raspberry Pi** (64-bit system, Python 3.11 or newer). It needs no Docker and no copy of this project, only its own file.
-The PC must be reachable on **TCP port 8000**. Household 1774 is `pi-1` and 1937 is `pi-2`. In this example the PC has the
-address 192.168.1.20 and the Pi 192.168.1.31:
-
-    ssh pi@192.168.1.31 mkdir -p netload                                   # on the PC
-    scp data/processed/households/1774.npz pi@192.168.1.31:netload/        # on the PC
-    cd netload && python3 -m venv venv && source venv/bin/activate         # on the Pi, like all that follows
-    pip install flwr==1.47.0 torch==2.9.1                                  # torch 2.10.0 does not start on a Pi 4
-    export FLWR_TELEMETRY_ENABLED=0 FLWR_DISABLE_UPDATE_CHECK=1
-    python -c "import socket; socket.create_connection(('192.168.1.20', 8000), 5); print('reachable')"
-    while true; do flower-supernode --insecure --superlink 192.168.1.20:8000 \
-        --node-config "data-file='$PWD/1774.npz' local-folder='$PWD/out/1774'"; sleep 5; done       # stop: Ctrl-C twice
-
-Then on the PC `docker compose run --rm run experiments/demo_pi.yaml` (5 rounds, waits for 7 clients), and afterwards
-`scp -rp pi@192.168.1.31:netload/out/1774 out/`, so that the leak check also reads the messages of the Pi.
-
-- A client that stops costs at most one slow round (`round-timeout`: 80 s for training, 80 s for scoring); started
-  again, it joins the next round. `rounds.csv` shows how many clients trained and scored.
-- When the server restarts, the run is lost: the clients come back by themselves, then start the run again.
-- Port 8000 has no password: whoever reaches it can start code on all clients. Open it only for the demo.
-- **Not tested: Windows and WSL 2.** Expected: set your home network to "private" in Windows and open the port, in
-  PowerShell as administrator. Docker inside WSL 2 without Docker Desktop also needs mirrored networking.
-
-      New-NetFirewallRule -DisplayName "Flower" -Direction Inbound -Protocol TCP -LocalPort 8000 -Action Allow -Profile Private
-      Remove-NetFirewallRule -DisplayName "Flower"        # after the demo
+It also does not find a single reading that was scaled, nor reordered or otherwise changed readings.
 
 ## Where every model starts
 
@@ -233,7 +218,7 @@ Tested on Linux with 4 CPU cores and the real `raw.zip`, with versions 1.47.0 of
 
 - From an empty environment to the 216 household files: reading the raw file took 58 seconds; the two lists in `data/`
   came out unchanged. Experiment 1 in small (`--smoke`, 21 runs) took 95 seconds.
-- 146 tests (repeated on 1 January): 4 of them need Docker, 1 needs `raw.zip`. Mistakes that were planted on purpose
+- 150 tests (repeated on 1 January): 4 of them need Docker, 1 needs `raw.zip`. Mistakes that were planted on purpose
   make them fail (`evidence/sc1_planted_mistakes.md`).
 - All experiments as a rehearsal on 31 December and 1 January, on training and validation days only: Experiments 1 and 3
   and the recipe with 160, 40 and 16 households and 3 seeds (111 runs), and Experiment 2 with one seed (5 runs).
@@ -242,12 +227,12 @@ Tested on Linux with 4 CPU cores and the real `raw.zip`, with versions 1.47.0 of
   without `DONE`.
 - A training process that was killed: the run is reported as FAILED within a minute and leaves no `DONE`.
 - `results/`, `.venv` or the whole project folder deleted while Flower's background process was running: later runs work.
-- The demo: rounds of 13 to 16 seconds; a stopped container cost one round of 94 seconds; a client outside Docker joined
-  and used 625 MB of memory; a client that leaks on purpose was found.
-- The client app with PyTorch 2.9.1 on an emulated Raspberry Pi 4, without the network connection.
+- The demo (`evidence/rehearsal_demo.txt`): the installation manual on a fresh Ubuntu 24.04, then 5 containers and two
+  emulated Raspberry Pi 4 (Python 3.11 and 3.13) with 5 rounds of about 50 seconds. Accidents on purpose: a client that
+  stops, is killed or hangs, and a server that starts again. A client that leaks on purpose was found.
 
-Not tested: Windows, WSL 2, Docker Desktop, a real Raspberry Pi, a GPU, Python 3.13, and the Docker image with PyTorch's
-own CPU build (that site was blocked; the test used the same version from another source).
+Not tested: Windows, WSL 2, Docker Desktop, a real Raspberry Pi, a GPU, and the Docker image with PyTorch's own CPU build
+(that site was blocked; the test used the same version from another source).
 
 ## Open decisions
 

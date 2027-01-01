@@ -25,14 +25,16 @@ These numbers are the mean absolute error. For the highest value of the day all 
 
 **These are not the final results.** The code keeps the test period from 15 November closed until the author has approved the [protocol](docs/protocol.md). Trial runs of 26 December did use it, see line 9 of the [deviations](docs/deviations.md).
 
-An AI assistant made everything after notebook 02, from 29 December 2026 to 1 January 2027: the data pipeline with its tests, the draw of the households, notebooks 03 to 06, the protocol, the rehearsals, and a first version of the models, the federated training, the API, the dashboard and the containers. The author still has to read, run and approve it, see the [AI-usage log](docs/ai-usage.md).
+An AI assistant made everything after notebook 02, from 29 December 2026 to 1 January 2027: the data pipeline with its tests, the draw of the households, notebooks 03 to 06, the protocol, the rehearsals, and a first version of the models, the federated training, the API, the dashboard, the containers and their two manuals. The author still has to read, run and approve it, see the [AI-usage log](docs/ai-usage.md).
 
 | Document | Content |
 |---|---|
 | [Protocol](docs/protocol.md) | The rules of the experiments. The first lines say whether the author has approved them |
 | [Deviations](docs/deviations.md) | What this project does differently from the contract plan |
 | [Status](docs/status-feedback-1.md) | One page for feedback moment 1: what is researched, created and developed, and what comes next |
-| [Manual](docs/starter.md) | What each file does, and all commands in their order |
+| [Installation](docs/installation.md) | From an empty computer to the running demo, and how to add a Raspberry Pi |
+| [User manual](docs/user-manual.md) | The dashboard with its three views, and what to do when something stops |
+| [Manual of the code](docs/starter.md) | What each file does, and all commands of the experiments in their order |
 
 ## Reproduce the audit
 
@@ -51,7 +53,9 @@ Cell 22 writes meter summaries, group counts, missing-value checks, the calendar
 
 ## Make the dataset
 
-Use Linux or WSL, with [uv](https://docs.astral.sh/uv), about 9 GB of free disk space and the same `raw.zip` in `notebooks/`. From the repository root, run
+Only want to see the demo? The [installation manual](docs/installation.md) makes the same files with a much smaller environment.
+
+For the experiments, use Linux or WSL, with [uv](https://docs.astral.sh/uv), about 9 GB of free disk space and the same `raw.zip` in `notebooks/`. From the repository root, run
 
 ```bash
 uv venv --python 3.12 --clear

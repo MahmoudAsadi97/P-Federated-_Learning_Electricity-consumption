@@ -1,0 +1,164 @@
+Rehearsal of the demo: a fresh computer, 5 containers, 2 emulated Raspberry Pis, and accidents on purpose
+date:     1 January 2027, 04:34 to 04:56 (Brussels). The times below are UTC, one hour earlier
+code:     commit a115c9d, branch starter
+machine:  Linux, 4 processor cores, 16 GB of memory. On it, as containers:
+          - the PC: a fresh Ubuntu 24.04 with its own Docker 29.1.3 (Ubuntu's package), without internet during the demo
+          - pi-1 and pi-2: an emulated Cortex-A72, the processor of a Raspberry Pi 4. pi-1 has Debian 13 and Python 3.13,
+            pi-2 has Debian 12 and Python 3.11. They reach the PC only through the network
+run by:   an AI assistant (Claude Code) on a Linux machine in the cloud; the author has not repeated it yet
+data:     the 7 demo households, test period closed. The rounds are compared on 1 to 22 October 2024 (val-loss, val-mae-kw),
+          the score at the end ("mean MAE") is on 23 October to 14 November 2024
+start:    an untrained model, which is the smoothed median. So the losses hardly change in 3 or 5 rounds
+commands: those of docs/installation.md; the two Docker images were made before, with PyTorch's CPU version from another source
+
+This is a rehearsal and NOT the proof of success criterion 8: that needs two real Raspberry Pis.
+
+
+1. Steps 2 and 3 of the installation manual: programs, project, household files
+step 2: 27 seconds. Git, curl and Python 3.12.3; Docker 29.1.3, Compose 2.40.3 and Buildx 0.30.1 from Ubuntu.
+        The variable $USER was empty in this test shell, so its last line was repeated with the name of the user
+step 3: 88 seconds. Clone, download of 396 MB, checksum, 3 Python packages, the three data commands
+        216 household files, all equal to those of the study; git status --short data prints nothing
+
+
+2. Step 4: docker compose up, 5 containers, 3 rounds
+03:34:11  step 4: docker compose up
+03:35:54  run-1          | containers_s1: finished, mean MAE 0.5141 kW, best round 3 of 3, 98 s
+03:35:54  dashboard 200, API 200
+
+ round  trained  scored train-seconds val-loss val-mae-kw seconds
+     0        0       5             -  0.96704      0.624    18.2
+     1        5       5           3.6  0.96708      0.624    21.5
+     2        5       5           3.3  0.96706      0.624    21.5
+     3        5       5           3.7  0.96701      0.624    21.5
+
+
+3. Step 5: both boards join, 5 rounds (experiments/demo_pi.yaml)
+03:35:54  step 5: the two boards start pi_client.sh
+03:36:12  pi-1 is connected
+03:36:12  pi-2 is connected
+03:36:12  run 0 started
+03:37:01  round 0 is over: 0 trained, 7 scored, 43 s
+03:37:51  round 1 is over: 7 trained, 7 scored, 49 s
+03:38:40  round 2 is over: 7 trained, 7 scored, 49 s
+03:39:27  round 3 is over: 7 trained, 7 scored, 47 s
+03:40:18  round 4 is over: 7 trained, 7 scored, 51 s
+03:41:04  round 5 is over: 7 trained, 7 scored, 46 s
+03:41:26  run 0: containers_and_pis_s1: finished, mean MAE 0.4921 kW, best round 0 of 5, 312 s exit code 0 
+
+ round  trained  scored train-seconds val-loss val-mae-kw seconds
+     0        0       7             -  0.90389      0.530    43.0
+     1        7       7           7.0  0.90393      0.530    49.3
+     2        7       7           7.0  0.90392      0.530    49.2
+     3        7       7           7.4  0.90390      0.530    47.0
+     4        7       7           7.4  0.90391      0.530    50.6
+     5        7       7           6.8  0.90391      0.530    46.4
+
+
+4. Accidents on purpose, with the same 7 clients
+The server waits 80 seconds for a lost client, once for training and once for scoring. A client that stops by itself is
+started again by Docker, a killed one is not. In run 2 the last lines of log.txt say: "Connection to the SuperLink is
+unavailable".
+03:41:26  run 1 started
+03:42:15  round 0 is over: 0 trained, 7 scored, 43 s
+03:43:02  round 1 is over: 7 trained, 7 scored, 47 s
+03:43:12  ACCIDENT 1: the client in container-2 stops (its main process ends)
+03:44:53  round 2 is over: 6 trained, 7 scored, 110 s
+03:45:03  ACCIDENT 2: container-3 is killed
+03:46:35  round 3 is over: 6 trained, 6 scored, 103 s
+03:46:36  container-3 is started again by hand
+03:46:46  ACCIDENT 3: the first board hangs (connection open, no answer)
+03:48:21  round 4 is over: 5 trained, 6 scored, 106 s
+03:48:21  the first board goes on
+03:49:07  round 5 is over: 6 trained, 7 scored, 46 s
+03:49:30  run 1: containers_and_pis_s1: finished, mean MAE 0.4921 kW, best round 0 of 5, 482 s exit code 0 
+03:49:30  run 2 started
+03:50:19  round 0 is over: 0 trained, 7 scored, 43 s
+03:50:29  ACCIDENT 4: the server restarts
+03:50:40  the server is back
+03:50:40  run 2: containers_and_pis_s1: FAILED, read log.txt in /demo/results/demo_pi/containers_and_pis_s1 exit code 1 
+
+ round  trained  scored train-seconds val-loss val-mae-kw seconds
+     0        0       7             -  0.90389      0.530    42.7
+     1        7       7           7.7  0.90393      0.530    47.0
+     2        6       7           6.5  0.90394      0.530   110.4
+     3        6       6           6.3  0.93913      0.492   103.3
+     4        5       6           4.7  0.96536      0.569   105.7
+     5        6       7           6.4  0.90391      0.530    46.0
+
+With fewer clients the mean is over fewer households: the error in such a round cannot be compared with the others.
+
+
+5. The next run after the restart of the server: complete again
+03:50:40  run 3 started
+03:51:52  round 0 is over: 0 trained, 7 scored, 53 s
+03:52:42  round 1 is over: 7 trained, 7 scored, 50 s
+03:53:28  round 2 is over: 7 trained, 7 scored, 46 s
+03:54:15  round 3 is over: 7 trained, 7 scored, 47 s
+03:55:03  round 4 is over: 7 trained, 7 scored, 48 s
+03:55:50  round 5 is over: 7 trained, 7 scored, 47 s
+03:56:13  run 3: containers_and_pis_s1: finished, mean MAE 0.4921 kW, best round 0 of 5, 330 s exit code 0 
+
+ round  trained  scored train-seconds val-loss val-mae-kw seconds
+     0        0       7             -  0.90389      0.530    52.9
+     1        7       7           7.5  0.90393      0.530    50.2
+     2        7       7           6.7  0.90392      0.530    46.4
+     3        7       7           6.8  0.90390      0.530    46.9
+     4        7       7           7.4  0.90391      0.530    47.5
+     5        7       7           7.0  0.90391      0.530    47.4
+
+
+6. Success criteria 7 and 8, checked on this last run
+python -m netload.leak_check
+run 12706964219764466063: 91 messages checked, 0 problems
+messages per household (equal, unless a client dropped out): {'1324': 13, '1774': 13, '1937': 13, '318': 13, '41': 13, '695': 13, '982': 13}
+exit code 0
+
+python scripts/check_pis.py
+yes  5 of 5 rounds with all 7 clients, 5 needed
+yes  slowest round 50 s, limit 180
+yes  pi-1 (household 1774): trained 5 times, 4.2 s each
+yes  pi-1 (household 1774): highest memory 921 MB, limit 953
+yes  pi-2 (household 1937): trained 5 times, 4.3 s each
+yes  pi-2 (household 1937): highest memory 903 MB, limit 953
+criterion 8: passed
+exit code 0
+
+
+7. The messages in the tables of the two manuals, caused on purpose
+03:59:12  one client is missing at the start (the board pi-2 was switched off at 03:57:22; the run waits for 7 clients)
+  containers_and_pis_s1: FAILED, read log.txt in /demo/results/demo_pi/containers_and_pis_s1
+  after 71 seconds; log.txt says:
+  TimeoutError: only 6 of 7 clients are connected; a simulation needs --federation-config 'num-supernodes=7 client-resources-num-cpus=1'
+04:00:24  the API has stopped
+  docker compose stop api : dashboard says: ['No answer from the API at http://api:8080.'] errors: 0
+  docker compose start api: dashboard says: [] errors: 0
+04:00:32  on a board: a wrong address, then a wrong household number
+  WARNING :   Connection attempt failed, retrying in 0.04 seconds
+  WARNING :   Connection attempt failed, retrying in 0.02 seconds
+  there is no file 1938.npz in /home/pi/netload
+04:01:00  docker compose down
+  Network netload_default  Removed
+04:01:01  the household files are not there
+  Container netload-container-5-1  Error response from daemon: invalid mount config for type "bind": bind source path does not exist: /home/student/netload/data/processed/households/1324.npz
+04:01:04  the user is not in the group docker
+  permission denied while trying to connect to the docker API at unix:///var/run/docker.sock
+04:01:39  another program uses port 8000
+  Error response from daemon: failed to set up container networking: driver failed programming external connectivity on endpoint netload-superlink-1 (2ee6d773b83302341c662bc0198cc68ac75bdba8815e3c328cffb856aaaaba89): failed to bind host port 0.0.0.0:8000/tcp: address already in use
+04:01:53  the address test of the manual, from another computer in the same network
+  without the demo: curl: (7) Failed to connect to 172.17.0.4 port 8000 after 0 ms: Couldn't connect to server
+  with the demo:    {"detail":"Not Found"}
+
+
+8. Step 7: remove everything
+After the commands of the manual the PC has no image and no container of the project any more, and the folder netload is gone
+on the PC and on the board.
+
+
+9. The demo tests with Docker (pytest -v -m docker), on a fresh copy of the project
+commit a115c9d
+tests/test_demo.py::test_only_weights_and_numbers_left_the_containers PASSED
+tests/test_demo.py::test_a_container_has_only_its_own_file_and_the_app PASSED
+tests/test_demo.py::test_the_dashboard_shows_the_run_and_one_household PASSED
+tests/test_demo.py::test_a_leaky_client_makes_the_check_fail PASSED
+4 passed, 146 deselected, 3 warnings in 212.91s (0:03:32)

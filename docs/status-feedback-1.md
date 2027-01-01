@@ -18,7 +18,7 @@ All errors are the mean absolute error (MAE) on validation days, 23 October to 1
 | 7. Fine-tuning per household | 0.8% lower error than the shared model, better for 61% of the households. It helps a few households a lot: ten of them have 84% of this gain, and the household in the middle gains 0.2%. In the mean the gain is 1.2% with an electric vehicle and 0.2% without one, 1.0% with a heat pump and 0.3% without one, 0.6% with solar panels and 1.1% without them. But a few households make these differences: in all six groups the household in the middle gains only 0.13 to 0.21% | Notebook 06, section 4 |
 | 8. Rounds, epochs, participation | More than 600 rounds do not help. With 10% of the households per round the model is almost as good (0.07% higher error), and the network sends a tenth of the data. With 2 local epochs the training needs fewer rounds, but the best model is 0.47% worse, with 5 epochs 1.34%. One seed so far | Notebook 06, sections 1, 2 and 6 |
 | 9. Weeks of own data | The shared model works at once for a household that did not take part: 2.9% lower error than the best naive forecast, better for 87.5% of the 40 new households. Own data adds at most 0.2%. That is significant from 3 weeks on (here 14 training days; in the final runs 3 weeks give only 11) | Notebook 06, section 5 |
-| 10. Prototype | Works with 5 containers on the computer of the AI assistant, not yet on the PC of the author. No Raspberry Pi yet | [Manual](starter.md) |
+| 10. Prototype | Works on the computer of the AI assistant: 5 containers and two emulated Raspberry Pis train 5 rounds of about 50 seconds, and the dashboard shows it live. Not yet on the PC of the author, and not yet with a real Raspberry Pi | [User manual](user-manual.md), [log of the rehearsal](../evidence/rehearsal_demo.txt) |
 
 | Forecast, mean of 160 households and 3 seeds | MAE (kW) | Against the best naive forecast | Better for |
 |---|---|---|---|
@@ -41,7 +41,8 @@ The theoretical sub-questions 1 to 4: [state of the literature review].
 
 - The dataset: 216 files, one per household, made from the raw Fluvius data by a tested pipeline.
 - The [protocol](protocol.md) with all rules, fixed before the test period is opened, and the list of [deviations](deviations.md).
-- The code: data pipeline, four models with one training function, FedAvg in Flower with 160 clients, gossip and hybrid in PyTorch, fine-tuning, the statistics with all tables, an API, a dashboard and Docker containers. 146 automatic tests.
+- The code: data pipeline, four models with one training function, FedAvg in Flower with 160 clients, gossip and hybrid in PyTorch, fine-tuning, the statistics with all tables, an API, a dashboard with three views and Docker containers. 150 automatic tests.
+- An [installation manual](installation.md) and a [user manual](user-manual.md).
 - Six notebooks. Notebook [05](../notebooks/05_one_round_by_hand.ipynb) recalculates three rounds of FedAvg and one round of gossip by hand.
 - An AI assistant wrote the first version of the code, the documents, notebooks 03 to 06 and the draft of this page. It also drew the households, made all runs so far on its own computer, and proposed the model, the learning rates, the number of rounds and the recipe for new households, see the [AI-usage log](ai-usage.md). Read, run and changed by the author so far: [list of files].
 
@@ -55,8 +56,8 @@ The theoretical sub-questions 1 to 4: [state of the literature review].
 | 4. Better than learning alone | On validation days: for 70% of the households (minimum 60%) |
 | 5. Three federated methods | Complete on validation days |
 | 6. Effect of personalisation | On validation days: −0.8%, p < 0.001 |
-| 7. Readings stay on the client | The test exists and passes with 5 containers on the computer of the AI assistant. To be repeated on the PC of the author and with the Raspberry Pis |
-| 8. Two Raspberry Pis | Not started |
+| 7. Readings stay on the client | The test passes with 5 containers and two emulated Raspberry Pis on the computer of the AI assistant. To be repeated on the PC of the author with the real Raspberry Pis |
+| 8. Two Raspberry Pis | Rehearsed with two emulated boards: 5 of 5 rounds, slowest round 50 seconds (limit 180), highest memory 921 MB (limit 953). This is no proof yet: that needs the two real boards |
 
 ## Different from the week plan of the contract
 
@@ -73,9 +74,9 @@ All differences are in the list of [deviations](deviations.md).
 | When | What |
 |---|---|
 | 7 – 9 January | Final runs of Experiments 1 to 3 on the test period, first tables and figures |
-| 10 – 12 January | API, dashboard, Docker demo with 5 containers and 2 Raspberry Pis, data-locality test |
+| 10 – 12 January | The demo on the PC of the author with 5 containers and 2 real Raspberry Pis, data-locality test |
 | 13 January | Analysis complete, clean install, second run of Experiment 1 |
-| 14 – 15 January | Results report, installation and user manual, feedback moment 2 |
+| 14 – 15 January | Results report, last corrections in both manuals, feedback moment 2 |
 | 16 January | Hand-in |
 
 ## Questions
